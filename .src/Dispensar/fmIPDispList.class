@@ -439,7 +439,7 @@ Private Function ExecuteQuery(encid As String) As Result
   Else
     xsql = db.Subst(" and fldencounterval in(select fldencounterval from tblencounter where fldcurrlocat in(select fldbed from tbldepartmentbed where flddept like &1))", cmbdepart.Text)
   Endif
-  res = modDatabase.$myConn.Exec("select fldid,fldtime_order,fldroute,flditem,fldqtydisp,flddose,fldfreq,flddays,fldlabel,flddirection,fldcomp_order,fldencounterval,flditemtype,fldfixname,fldfixrate,fldtaxper,flddiscper,fldbillingmode,flddisctype,fldacledger,fldbilltype,fldcashincredit,flditemno,fldcomment from tblpatdosing where fldencounterval=&1 and fldlevel=&2 and flditemtype like &3 and fldcurval=&4 and fldqtydisp>&5 and fldstatus=&6 and fldsave_order=&7" & xrestr & xsql, encid, "Requested", "%", "Continue", 0, "Admitted", False)
+  res = modDatabase.$myConn.Exec("select fldid,fldtime_order,fldroute,flditem,fldqtydisp,CONCAT(flditem, '|', flddose),fldfreq,flddays,fldlabel,flddirection,fldcomp_order,fldencounterval,flditemtype,fldfixname,fldfixrate,fldtaxper,flddiscper,fldbillingmode,flddisctype,fldacledger,fldbilltype,fldcashincredit,flditemno,fldcomment from tblpatdosing where fldencounterval=&1 and fldlevel=&2 and flditemtype like &3 and fldcurval=&4 and fldqtydisp>&5 and fldstatus=&6 and fldsave_order=&7" & xrestr & xsql, encid, "Requested", "%", "Continue", 0, "Admitted", False)
 
   Return res
 
@@ -513,6 +513,8 @@ Public Sub GridView2_Data(Row As Integer, Column As Integer, Data As WebTableDat
   modGridView.GridViewDecoration(Data, Row)
   If Column = 1 Then
     Data.Text = modReportVar.GetDateTimeReport($rData2[$aMyFields2[Column]], gb.GeneralDate)
+  Else If Column = 5 Then
+    Data.Text = GetMedicineDose($rData2[$aMyFields2[Column]])
   Else If Column = 8 Then
     If $rData2[$aMyFields2[Column]] = True Then
       btncheckicon.Image = "icons/checked.png"
@@ -525,6 +527,22 @@ Public Sub GridView2_Data(Row As Integer, Column As Integer, Data As WebTableDat
   Else
     Data.Text = $rData2[$aMyFields2[Column]]
   Endif
+
+End
+
+Private Function GetMedicineDose(sItem As String) As String
+
+  Dim asx As String[]
+  Dim xx As String
+
+  asx = Split(sItem, "|")
+  If asx.Count = 2 Then
+    xx = asx[1] & Space(1) & modMedConstant.GetMedicineDoseUnit(asx[0])
+  Else
+    xx = ""
+  Endif
+
+  Return xx
 
 End
 

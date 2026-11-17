@@ -3,7 +3,10 @@
 Private $encid As String
 Private $sExam As String
 Private $sType As String
+Private $obsCode As String
+
 Private $PatientNum As String
+Private $dtLmp As Date
 
 Private $ObsColumns As String[] = ["Date of Birth", "Gest. Age (wks)", "Complications during preg.", "Mode of delivery", "Complications in 3rd stage", "Puerperium", "Live/SB", "Gender", "Birth Wt. (gram)", "Outcome"]
 Private $ANCColumns As String[] = ["Date of Regd", "Complaints", "Fet. Move.", "Gest. Age", "Uterine Ht./SFH (cm)", "Presentation", "Relation of PP to pelvic brim", "FHS", "Weight (Kg)", "Blood Pressure", "Edema", "Urine Albumin", "Urine Sugar", "Treatment", "Remarks", "Doctor", "PS/PV"]
@@ -17,11 +20,18 @@ Private $TestBioChem As String[] = ["Date", "FBS", "RBS", "GCT", "OGTT", "HbA1C"
 Private $RadioUSG As String[] = ["Date", "Gest Age(USG)", "Gest Age(Date)", "Description"]
 Private $RadioEcho As String[] = ["Date", "Fetal Echo", "Description"]
 
-Public Sub _new(encid As String, sExam As String, sType As String)
+Public Sub _new(encid As String, sExam As String, sType As String, Optional obsCode As String)
 
   $encid = encid
   $sExam = sExam
   $sType = sType
+  If obsCode Then
+    $obsCode = obsCode
+    $dtLmp = modPatient.GetLastMensDate(obsCode)
+  Else
+    $obsCode = ""
+    $dtLmp = ""
+  Endif
   $PatientNum = modPatient.GetPatientNoByEnc($encid)
 
 End
@@ -158,7 +168,14 @@ Private Function ObsRiskFactors() As String
   Dim res As Result
   Dim xdetail As String
 
-  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Risk Factors", True)
+  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldreportquali=&5 and flddetail IS NOT NULL", $PatientNum, "History", "Risk Factors", True, $obsCode)
+  If res.Available = False Then
+    If $dtLmp Then
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and flddetail IS NOT NULL", $PatientNum, "History", "Risk Factors", True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))                ''
+    Else
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Risk Factors", True)
+    Endif
+  Endif
   If res.Available Then
     res.MoveLast
     xdetail = res["flddetail"]
@@ -177,7 +194,11 @@ Private Function ObstetricDiagnosis() As Collection
   Dim sColl As Collection
 
   sColl = New Collection
-  res = modDatabase.$syConn.Exec("select fldgravida,fldparity,fldbortion,fldlive,fldlast,fldexpect,fldgestation,fldpresent,fldstatus,fldpast,flddelref from tblobstetrics where fldpatientval=&1 and fldlast<&2 and fldexpect>&3 ORDER BY fldtime", $PatientNum, Now(), DateAdd(Now(), gb.Month, -3))
+  If $obsCode Then
+    res = modDatabase.$syConn.Exec("select fldgravida,fldparity,fldbortion,fldlive,fldlast,fldexpect,fldgestation,fldpresent,fldstatus,fldpast,flddelref from tblobstetrics where fldpatientval=&1 and flddelref=&2", $PatientNum, $obsCode)
+  Else
+    res = modDatabase.$syConn.Exec("select fldgravida,fldparity,fldbortion,fldlive,fldlast,fldexpect,fldgestation,fldpresent,fldstatus,fldpast,flddelref from tblobstetrics where fldpatientval=&1 and fldlast<&2 and fldexpect>&3 ORDER BY fldtime", $PatientNum, Now(), DateAdd(Now(), gb.Month, -3))
+  Endif
   If res.Available Then
     res.MoveLast
     sColl.Add(res["flddelref"], "Reference")
@@ -202,7 +223,11 @@ Private Function ObstetricDiagnosis() As Collection
   Endif
 
   For Each xparam In xParamLst
-    res1 = modDatabase.$syConn.Exec("select fldrepquali from tblpatientexam where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and fldhead=&3 and fldsave=&4 and fldrepquali IS NOT NULL", $PatientNum, "General Parameters", xparam, True)
+    If $dtLmp Then
+      res1 = modDatabase.$syConn.Exec("select fldrepquali from tblpatientexam where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and fldhead=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and fldrepquali IS NOT NULL", $PatientNum, "General Parameters", xparam, True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))
+    Else
+      res1 = modDatabase.$syConn.Exec("select fldrepquali from tblpatientexam where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and fldhead=&3 and fldsave=&4 and fldrepquali IS NOT NULL", $PatientNum, "General Parameters", xparam, True)
+    Endif
     If res1.Available Then
       res1.MoveLast
       If xparam = "EDD (Scan)" Then
@@ -239,9 +264,13 @@ Private Function ObstetricBirthHistory() As Variant[]
   Dim xdate As Date
   Dim xObsVarData As Variant[]
 
-  xdate = DateAdd(Now(), gb.Year, -1)
+  If $dtLmp Then
+    xdate = $dtLmp
+  Else
+    xdate = DateAdd(Now(), gb.Year, -1)
+  Endif
   xObsVarData = New Variant[]
-  res = modDatabase.$syConn.Exec("select fldid,flddetail from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldtime>&4", $PatientNum, $sType, "Birth History", xdate)
+  res = modDatabase.$syConn.Exec("select fldid,flddetail from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldtime>=&4 and fldtime<=&5", $PatientNum, $sType, "Birth History", xdate, DateAdd(xdate, gb.Year, 1))
   If res.Available Then
     For Each res
       xObsVarData.Add(JSON.Decode(res["flddetail"]))
@@ -257,7 +286,14 @@ Private Function PastObstericHistory() As Collection
   Dim res As Result
   Dim sColl As Collection
 
-  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Past History", True)
+  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldreportquali=&5 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Past History", True, $obsCode)
+  If res.Available = False Then
+    If $dtLmp Then
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Past History", True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))
+    Else
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Past History", True)
+    Endif
+  Endif
   If res.Available Then
     res.MoveLast
     Try sColl = JSON.Decode(res["flddetail"])
@@ -272,7 +308,14 @@ Private Function ObsFamilyHistory() As Collection
   Dim res As Result
   Dim sColl As Collection
 
-  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Family History", True)
+  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldreportquali=&5 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Family History", True, $obsCode)
+  If res.Available = False Then
+    If $dtLmp Then
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Family History", True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))
+    Else
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "History", "Obs Family History", True)
+    Endif
+  Endif
   If res.Available Then
     res.MoveLast
     Try sColl = JSON.Decode(res["flddetail"])
@@ -287,7 +330,14 @@ Private Function ObsExamination() As Collection
   Dim res As Result
   Dim sColl As Collection
 
-  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "Examination", "First Examination", True)
+  res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldreportquali=&5 and flddetail IS NOT NULL", $PatientNum, "Examination", "First Examination", True, $obsCode)
+  If res.Available = False Then
+    If $dtLmp Then
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and flddetail IS NOT NULL", $PatientNum, "Examination", "First Examination", True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))
+    Else
+      res = modDatabase.$syConn.Exec("select flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, "Examination", "First Examination", True)
+    Endif
+  Endif
   If res.Available Then
     res.MoveLast
     sColl = JSON.Decode(res["flddetail"])
@@ -304,7 +354,14 @@ Private Function LabAndRadiologyTabl(sCateg As String, xSection As String) As Va
   Dim xVarObs As Variant[]
 
   xVarObs = New Variant[]
-  res = modDatabase.$syConn.Exec("select fldid,flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, sCateg, xSection, True)
+  res = modDatabase.$syConn.Exec("select fldid,flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldreportquali=&5 and flddetail IS NOT NULL", $PatientNum, sCateg, xSection, True, $obsCode)
+  If res.Available = False Then
+    If $dtLmp Then
+      res = modDatabase.$syConn.Exec("select fldid,flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and fldtime>=&5 and fldtime<=&6 and flddetail IS NOT NULL", $PatientNum, sCateg, xSection, True, $dtLmp, DateAdd($dtLmp, gb.Year, 1))
+    Else
+      res = modDatabase.$syConn.Exec("select fldid,flddetail,fldreportquali from tblexamgeneral where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and flditem=&3 and fldsave=&4 and flddetail IS NOT NULL", $PatientNum, sCateg, xSection, True)
+    Endif
+  Endif
   If res.Available Then
     For Each res
       Try sColl = JSON.Decode(res["flddetail"])
@@ -326,9 +383,13 @@ Private Function ANCChart() As Variant[]
   Dim sColl As Collection
   Dim xANCVarData As Variant[]
 
-  xdate = DateAdd(Now(), gb.Year, -1)
+  If $dtLmp Then
+    xdate = $dtLmp
+  Else
+    xdate = DateAdd(Now(), gb.Year, -1)
+  Endif
   xANCVarData = New Variant[]
-  res = modDatabase.$syConn.Exec("select distinct(fldencounterval) as fldencounterval from tblpatientexam where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and fldmethod=&3 and fldtime>&4 ORDER BY fldtime", $PatientNum, $sType, "ANC Chart", xdate)
+  res = modDatabase.$syConn.Exec("select distinct(fldencounterval) as fldencounterval from tblpatientexam where fldencounterval in(select fldencounterval from tblencounter where fldpatientval=&1) and fldinput=&2 and fldmethod=&3 and fldtime>=&4 and fldtime<=&5 ORDER BY fldtime", $PatientNum, $sType, "ANC Chart", xdate, DateAdd(xdate, gb.Year, 1))
   If res.Available Then
     For Each res
       sColl = New Collection
