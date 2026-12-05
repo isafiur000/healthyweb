@@ -460,7 +460,7 @@ Public Function GetRadiobTestValueSubString(id As Variant, fullView As Boolean, 
         xquali = New String[]
         If fullView = True Then
           If MMain.$WebEntry = True Then  ''remoteoptimized
-            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex,fldhospcode from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2 and fldhospcode=&3" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"], res["fldhospcode"])
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex,fldhospcode from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3 and fldhospcode=&4" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"], "Hidden", res["fldhospcode"])
             If res1.Available = True Then
               For Each res1
                 If xType = "Left/Right Components" Then
@@ -499,7 +499,7 @@ Public Function GetRadiobTestValueSubString(id As Variant, fullView As Boolean, 
             Endif
 
           Else
-            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"])
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"], "Hidden")
             If res1.Available = True Then
               For Each res1
                 If xType = "Left/Right Components" Then
@@ -762,7 +762,7 @@ Public Function GetRadioSubTestQuali(encid As String, sExamName As String, pttes
   Dim xtable As String
 
   xx = New String[]
-  res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldtestid=&1 and fldsave=&2 and fldencounterval=&3" & modRadioSub.GetRadioRepoOrder("SubTest"), pttestid, True, encid)
+  res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldtestid=&1 and fldsave=&2 and fldencounterval=&3 and fldtanswertype<>&4" & modRadioSub.GetRadioRepoOrder("SubTest"), pttestid, True, encid, "Hidden")
   If res.Available = True Then
     xType = modFixRadio.GetRadioTestOption(sExamName)
     For Each res
@@ -905,15 +905,15 @@ Private Function GetRadioColumnTableHeaders(testid As Long, subtestid As Long, s
 
   If sHospCode Then
     If sIndex Then
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldhospcode=&4", testid, subtestid, sIndex, sHospCode)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldtanswertype<>&4 and fldhospcode=&5", testid, subtestid, sIndex, "Hidden", sHospCode)
     Else
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldhospcode=&4", testid, subtestid, Null, sHospCode)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldtanswertype<>&4 and fldhospcode=&5", testid, subtestid, Null, "Hidden", sHospCode)
     Endif
   Else
     If sIndex Then
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex=&3", testid, subtestid, sIndex)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldtanswertype<>&4", testid, subtestid, sIndex, "Hidden")
     Else
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3", testid, subtestid, Null)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatradiosubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldtanswertype<>&4", testid, subtestid, Null, "Hidden")
     Endif
   Endif
 
@@ -1196,8 +1196,8 @@ Public Function GetCurrSubRadioValuePos(sPos As String, encid As String, strExam
     xquali = ""
   Else
 
-    sql = "select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldencounterval=&1 and fldparent=&2 and fldsubtest=&3"'' and fldreport IS NOT &4
-    res = modDatabase.$myConn.Exec(sql, encid, strExam, strSubExam, Null)
+    sql = "select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldencounterval=&1 and fldparent=&2 and fldsubtest=&3 and fldtanswertype<>&4"'' and fldreport IS NOT &4
+    res = modDatabase.$myConn.Exec(sql, encid, strExam, strSubExam, "Hidden")
     If res.Available = True Then
       If sPos = "First" Then
         res.MoveFirst

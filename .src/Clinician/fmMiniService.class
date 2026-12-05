@@ -5,6 +5,7 @@ Private $PatientNum As String
 Private $xNHISCode As String
 Private $sTatus As String
 Private $Dept As String
+Private $xValidDate As Date
 Private $HiCappingVar As Collection
 
 Private $rData As Result
@@ -60,6 +61,7 @@ Public Sub _new(encid As String, packService As String, packProced As String, pa
   $PatientNum = modPatient.GetPatientNoByEnc($encid)
   $sTatus = modPatient.CurrentAdmissionStatus($encid)
   $xNHISCode = modPatient.GetPatientExtCOdebyEnc($encid)
+  $xValidDate = modPatient.ShowDiscValidityEnc($encid)
   $xFinClear = modNonMedical.GetFinanceClearance($encid)
   GetDefaultBillingmodes()
 
@@ -771,6 +773,7 @@ Private Sub SavePartialEntry(res As Result, xstate As String, Optional advReceip
   Dim xfixcode As String
   Dim ygo As Boolean
   Dim xgo As Boolean
+  Dim zgo As Boolean
 
   ygo = True
   xfixcode = modNonMedical.GetServiceItemHIAbbv(res["flditemname"])
@@ -801,7 +804,17 @@ Private Sub SavePartialEntry(res As Result, xstate As String, Optional advReceip
     Endif
   Endif
 
-  If xgo = True And If ygo = True Then
+  If res["fldbilltype"] = "Credit" Then
+    If modDate.StartSqlDate($xValidDate) < modDate.StartSqlDate(Now()) Then
+      zgo = False
+    Else
+      zgo = True
+    Endif
+  Else
+    zgo = True
+  Endif
+
+  If xgo = True And If ygo = True And If zgo = True Then
     res["fldstatus"] = "Done"
     If advReceipt Then
       res["fldextracol"] = advReceipt

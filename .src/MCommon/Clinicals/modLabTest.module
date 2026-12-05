@@ -1304,7 +1304,7 @@ Public Function GetLabTestValueSubString(id As Variant, strUnit As String, fullV
         xquali = New String[]
         If fullView = True Then
           If MMain.$WebEntry = True Then ''remoteoptimized
-            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex,fldhospcode from " & xTableSub & " where fldtestid=&1 and fldencounterval=&2 and fldhospcode=&3", res["fldid"], res["fldencounterval"], res["fldhospcode"])
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex,fldhospcode from " & xTableSub & " where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3 and fldhospcode=&4", res["fldid"], res["fldencounterval"], "Hidden", res["fldhospcode"])
             If res1.Available = True Then
               For Each res1
                 If xType = "Left/Right Components" Then
@@ -1347,7 +1347,7 @@ Public Function GetLabTestValueSubString(id As Variant, strUnit As String, fullV
             Endif
 
           Else
-            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from " & xTableSub & " where fldtestid=&1 and fldencounterval=&2", res["fldid"], res["fldencounterval"])
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from " & xTableSub & " where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3", res["fldid"], res["fldencounterval"], "Hidden")
             If res1.Available = True Then
               For Each res1
                 If xType = "Left/Right Components" Then
@@ -1478,9 +1478,9 @@ Public Function GetLabSubTestQuali(encid As String, sTestName As String, ptTesti
 
   xx = New String[]
   If sTableSub Then
-    res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from " & sTableSub & " where fldtestid=&1 and fldsave=&2 and fldencounterval=&3", ptTestid, True, encid)
+    res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from " & sTableSub & " where fldtestid=&1 and fldsave=&2 and fldencounterval=&3 and fldtanswertype<>&4", ptTestid, True, encid, "Hidden")
   Else
-    res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatlabsubtest where fldtestid=&1 and fldsave=&2 and fldencounterval=&3", ptTestid, True, encid)
+    res = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatlabsubtest where fldtestid=&1 and fldsave=&2 and fldencounterval=&3 and fldtanswertype<>&4", ptTestid, True, encid, "Hidden")
   Endif
   If res.Available = True Then
     xType = modFixLab.GetLabTestOptionType(sTestName)
@@ -1813,15 +1813,15 @@ Private Function GetTestColumnTableHeaders(testid As Long, subtestid As Long, sI
 
   If sHospCode Then
     If sIndex Then
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldhospcode=&4", testid, subtestid, sIndex, sHospCode)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldtanswertype<>&4 and fldhospcode=&5", testid, subtestid, sIndex, "Hidden", sHospCode)
     Else
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldhospcode=&4", testid, subtestid, Null, sHospCode)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldtanswertype<>&4 and fldhospcode=&5", testid, subtestid, Null, "Hidden", sHospCode)
     Endif
   Else
     If sIndex Then
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex=&3", testid, subtestid, sIndex)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex=&3 and fldtanswertype<>&4", testid, subtestid, sIndex, "Hidden")
     Else
-      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3", testid, subtestid, Null)
+      rsh = modDatabase.$myConn.Exec("select fldparent,fldsubtest from tblpatlabsubtest where fldtestid=&1 and fldid=&2 and fldindex IS &3 and fldtanswertype<>&4", testid, subtestid, Null, "Hidden")
     Endif
   Endif
 
@@ -2626,8 +2626,8 @@ Public Function GetCurrSubTesValuePos(sPos As String, encid As String, strTest A
     metr = "****"
   Else
 
-    sql = "select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatlabsubtest where fldencounterval=&1 and fldparent=&2 and fldsubtest=&3" '' and fldreport IS NOT &4
-    res1 = modDatabase.$myConn.Exec(sql, encid, strTest, strSubTest, Null)
+    sql = "select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatlabsubtest where fldencounterval=&1 and fldparent=&2 and fldsubtest=&3 and fldtanswertype<>&4" '' and fldreport IS NOT &4
+    res1 = modDatabase.$myConn.Exec(sql, encid, strTest, strSubTest, "Hidden")
     If res1.Available = True Then
       If sPos = "First" Then
         res1.MoveFirst

@@ -4291,8 +4291,14 @@ Public Function AllowProceedBilling(encid As String, DiscType As String, DiscAmt
                 xmsg.Add("Out of Valid duration")
               Endif
             Else
-              xx = False
-              xmsg.Add("Validity not specified")
+              patno = modPatient.GetPatientNoByEnc(encid)
+              xval = resx["fldamount"] - GetDiscUsedCurYear(patno, DiscType, DateAdd(Now(), gb.Year, -1), Now())
+              If xval > DiscAmt Then
+                xx = True
+              Else
+                xx = False
+                xmsg.Add("Discount Limit exceeded")
+              Endif
             Endif
 
           Else If resx["fldlimit"] = "YearlyCreditAMT" Then
@@ -4315,8 +4321,14 @@ Public Function AllowProceedBilling(encid As String, DiscType As String, DiscAmt
                   xmsg.Add("Out of Valid duration")
                 Endif
               Else
-                xx = False
-                xmsg.Add("Validity not specified")
+                patno = modPatient.GetPatientNoByEnc(encid)
+                xremamt = resx["fldcredit"] - GeCreditUsedCurYear(patno, DiscType, DateAdd(Now(), gb.Year, -1), Now())
+                If xremamt > TotAmt * (1 - xcshCrd / 100) Then
+                  xx = True
+                Else
+                  xx = False
+                  xmsg.Add("Credit Limit exceeded. Available AMT is " & CStr(xremamt))
+                Endif
               Endif
             Else   ''cash
               xx = True
