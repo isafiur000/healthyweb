@@ -1,5 +1,7 @@
 ' Gambas module file
 
+Public $PACSConfigColl As Collection
+
 Public $sHost As String
 Public $sAET As String
 Public $sPPort As String
@@ -8,7 +10,88 @@ Public $sPublic As String
 Public $sHttPort As String
 Public $sHTTPUser As String
 Public $sHTTPPass As String
-Public $sSSL As String
+Public $sUseSSL As String
+
+Public $sFindCmd As String
+Public $sGetCmd As String
+
+Public Sub LoadPACSConfig()
+
+  Dim i As Integer
+  Dim sColl As Collection
+
+  Dim xhttp As String
+  Dim xuser As String
+  Dim xpass As String
+
+  $PACSConfigColl = New Collection
+  For i = 1 To 20
+    sColl = New Collection
+    If modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "HostName") Then
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "HostName"), "HostName")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "AETitle"), "AETitle")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "Port"), "Port")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "NodeName"), "NodeName")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "PublicIP"), "PublicIP")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "UseSSL"), "UseSSL")
+
+      xhttp = modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "HTTPPort")
+      If xhttp Then
+        sColl.Add(xhttp, "HTTPPort")
+      Else
+        sColl.Add("8042", "HTTPPort")
+      Endif
+      xuser = modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "HTTPUser")
+      If xuser Then
+        sColl.Add(UnBase64(xuser), "HTTPUser")
+      Else
+        sColl.Add("", "HTTPUser")
+      Endif
+      xpass = modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "HTTPPass")
+      If xpass Then
+        sColl.Add(UnBase64(xpass), "HTTPPass")
+      Else
+        sColl.Add("", "HTTPPass")
+      Endif
+
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "FindCommand"), "FindCommand")
+      sColl.Add(modGlobalSetting.ShowSettingFromDB("PACS" & CStr(i) & "/" & "GetCommand"), "GetCommand")
+
+    Else
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "HostName"), "HostName")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "AETitle"), "AETitle")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "Port"), "Port")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "NodeName"), "NodeName")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "PublicIP"), "PublicIP")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "UseSSL"), "UseSSL")
+
+      xhttp = modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "HTTPPort")
+      If xhttp Then
+        sColl.Add(xhttp, "HTTPPort")
+      Else
+        sColl.Add("8042", "HTTPPort")
+      Endif
+      xuser = modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "HTTPUser")
+      If xuser Then
+        sColl.Add(UnBase64(xuser), "HTTPUser")
+      Else
+        sColl.Add("", "HTTPUser")
+      Endif
+      xpass = modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "HTTPPass")
+      If xpass Then
+        sColl.Add(UnBase64(xpass), "HTTPPass")
+      Else
+        sColl.Add("", "HTTPPass")
+      Endif
+
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "FindCommand"), "FindCommand")
+      sColl.Add(modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "GetCommand"), "GetCommand")
+
+    Endif
+    $PACSConfigColl.Add(sColl, "PACS" & CStr(i))
+  Next
+
+End
 
 Public Sub GetRemotePacsSetting()
 
@@ -18,38 +101,23 @@ Public Sub GetRemotePacsSetting()
   $sHTTPUser = modRepository.$RepoPACSUser
   $sHTTPPass = modRepository.$RepoPACSPassword
 
-  $sSSL = "Disable"
+  $sUseSSL = "Disable"
   $sHttPort = "8042"
 
 End
 
-Public Sub GetPacsSetting(sHost As String)
+Public Function GetPacsServerList() As String[]
 
-  Dim xhttp As String
-  Dim xuser As String
-  Dim xpass As String
+  Dim i As Integer
+  Dim xxx As String[]
 
-  $sHost = modSettings.ShowSettingFromFIle(sHost & "/" & "HostName")
-  $sAET = modSettings.ShowSettingFromFIle(sHost & "/" & "AETitle")
-  $sPPort = modSettings.ShowSettingFromFIle(sHost & "/" & "Port")
-  $sNode = modSettings.ShowSettingFromFIle(sHost & "/" & "NodeName")
-  $sPublic = modSettings.ShowSettingFromFIle(sHost & "/" & "PublicIP")
-
-  $sSSL = modSettings.ShowSettingFromFIle(sHost & "/" & "UseSSL")
-  xhttp = modSettings.ShowSettingFromFIle(sHost & "/" & "HTTPPort")
-  If xhttp Then
-    $sHttPort = xhttp
-  Else
-    $sHttPort = "8042"
-  Endif
-  xuser = modSettings.ShowSettingFromFIle(sHost & "/" & "HTTPUser")
-  If xuser Then
-    $sHTTPUser = UnBase64(xuser)
-  Endif
-  xpass = modSettings.ShowSettingFromFIle(sHost & "/" & "HTTPPass")
-  If xpass Then
-    $sHTTPPass = UnBase64(xpass)
-  Endif
+  xxx = New String[]
+  For i = 1 To 20
+    If $PACSConfigColl["PACS" & CStr(i)]["HostName"] Then
+      xxx.Add("PACS" & CStr(i))
+    Endif
+  Next
+  Return xxx
 
 End
 
@@ -59,13 +127,29 @@ Public Function GetPacsNodeFromHost(sHost As String) As String
   Dim xvar As String
 
   For i = 1 To 20
-    If modSettings.ShowSettingFromFIle("PACS" & CStr(i) & "/" & "HostName") = sHost Then
+    If $PACSConfigColl["PACS" & CStr(i)]["HostName"] = sHost Then
       xvar = "PACS" & CStr(i)
       Break
     Endif
   Next
 
   Return xvar
+
+End
+
+Public Sub GetPacsSetting(sHost As String)
+
+  $sHost = $PACSConfigColl[sHost]["HostName"]
+  $sAET = $PACSConfigColl[sHost]["AETitle"]
+  $sPPort = $PACSConfigColl[sHost]["Port"]
+  $sNode = $PACSConfigColl[sHost]["NodeName"]
+  $sPublic = $PACSConfigColl[sHost]["PublicIP"]
+  $sUseSSL = $PACSConfigColl[sHost]["UseSSL"]
+  $sHttPort = $PACSConfigColl[sHost]["HTTPPort"]
+  $sHTTPUser = $PACSConfigColl[sHost]["HTTPUser"]
+  $sHTTPPass = $PACSConfigColl[sHost]["HTTPPass"]
+  $sFindCmd = $PACSConfigColl[sHost]["FindCommand"]
+  $sGetCmd = $PACSConfigColl[sHost]["GetCommand"]
 
 End
 
@@ -80,7 +164,7 @@ Public Function OrthancWebURL() As String
     sHost = $sHost
   Endif
 
-  If $sSSL = "Enable" Then
+  If $sUseSSL = "Enable" Then
     If $sHTTPUser And If $sHTTPPass Then
       xURL = "https://" & $sHTTPUser & ":" & $sHTTPPass & "@" & sHost & ":" & $sHttPort
     Else
@@ -101,7 +185,7 @@ Private Function OrthancGetURL() As String
 
   Dim xURL As String
 
-  If $sSSL = "Enable" Then
+  If $sUseSSL = "Enable" Then
     xURL = "https://" & $sHost & ":" & $sHttPort
   Else
     xURL = "http://" & $sHost & ":" & $sHttPort

@@ -1,0 +1,62 @@
+' Gambas class file
+
+Private $xAuthString As String
+Private $HeadString As String
+
+Private $PatCode As String
+Private $NatId As String
+
+Private $outPut As String
+
+Private Sub SetAuthentication()
+
+  If modBasic.$IMISQuote = "Yes" Then
+    $xAuthString = "'" & modBasic.$IMISUser & ":" & modBasic.$IMISPass & "'"
+  Else
+    $xAuthString = modBasic.$IMISUser & ":" & modBasic.$IMISPass
+  Endif
+  $HeadString = "remote-user:" & modBasic.$IMISRemoUser
+
+End
+
+Public Sub _new(sPatcode As String, sNatlId As String)
+
+  $PatCode = sPatcode
+  $NatId = sNatlId
+  If $PatCode And If $NatId Then
+    UploadNationalID()
+  Endif
+
+End
+
+Private Sub UploadNationalID()
+
+  Dim acmd As String
+  Dim xurl As String
+  Dim xcont As String
+  Dim sColl As Collection
+
+  sColl = New Collection
+  sColl.Add($PatCode, "chf_id")
+  sColl.Add($NatId, "nin")
+
+  SetAuthentication()
+  xurl = modBasic.$IMISNatIdURL
+  xcont = "Content-Type: application/json"
+
+  If modBasic.$IMISCACert = "Disable" Then
+    acmd = "curl -k -u " & $xAuthString & " -H " & Quote(xcont) & " -H " & Quote($HeadString) & " -d '" & JSON.Encode(sColl) & "' --location " & xurl
+  Else
+    acmd = "curl -u " & $xAuthString & " -H " & Quote(xcont) & " -H " & Quote($HeadString) & " -d '" & JSON.Encode(sColl) & "' --location " & xurl
+  Endif
+  modBasic.DebugAPIString(Replace("Execute " & acmd, $xAuthString, "****"))
+  Shell acmd To $outPut
+  modBasic.DebugAPIString("Response: " & $outPut)
+
+End
+
+Public Function GetAPIOutput() As String
+
+  Return $outPut
+
+End
