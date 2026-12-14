@@ -619,6 +619,22 @@ Private Sub GetReturnClaim()
 
 End
 
+Private Function GetExistInVar(sVar As Variant[], sField As String, sValue As String) As Boolean
+
+  Dim xColl As Collection
+  Dim xbool As Boolean
+
+  xbool = False
+  For Each xColl In sVar
+    If xColl[sField] = sValue Then
+      xbool = True
+      Break
+    Endif
+  Next
+  Return xbool
+
+End
+
 Private Sub GetSalesClaim()
 
   Dim hForm As CimisAPIClaim
@@ -631,6 +647,7 @@ Private Sub GetSalesClaim()
   Dim NoDiagno As Boolean
   Dim aCode As String
   Dim xgo As Boolean
+  Dim xColl As Collection
 
   NoDiagno = False
   If txtsearch.Text Then
@@ -642,26 +659,50 @@ Private Sub GetSalesClaim()
   If txtgridnhsi.Text And If xgo = True Then
 
     xSNo = New Variant[]
-    For Row = 0 To GridView2.Count - 1
-      $rData1.MoveTo(Row)
-      If Not $rData1["fldclaimid"] Then
-        aCode = ""
-        aCode = modClaimAPI.GetBillingItemAbbvName($rData1["flditemcode"])
-        If aCode Then
-          If $rData1["flditemqty"] Then
+    If chkselall.Value = True Then
+      For Row = 0 To GridView2.Count - 1
+        $rData1.MoveTo(Row)
+        If Not $rData1["fldclaimid"] Then
+          aCode = ""
+          aCode = modClaimAPI.GetBillingItemAbbvName($rData1["flditemcode"])
+          If aCode Then
+            If $rData1["flditemqty"] Then
 
-            If chkselall.Value = True Then
-              sColl = New Collection
-              sColl.Add(aCode, "code")
-              sColl.Add($rData1["flditemname"], "item")
-              sColl.Add($rData1["flditemrate"], "rate")
-              sColl.Add($rData1["flditemqty"], "qty")
-              sColl.Add($rData1["fldditemamt"], "total")
-              sColl.Add($rData1["fldid"], "index")
-              sColl.Add($rData1["flditemtype"], "type")
-              sColl.Add($rData1[$tblpatbilling], "table")
-              xSNo.Add(sColl)
-            Else
+              If GetExistInVar(xSNo, "code", aCode) Then
+                For Each xColl In xSNo
+                  If xColl["code"] = aCode Then
+                    xColl["qty"] = xColl["qty"] + $rData1["flditemqty"]
+                    xColl["total"] = xColl["total"] + $rData1["fldditemamt"]
+                    xColl["index"] = xColl["index"] & "," & $rData1["fldid"]
+                  Endif
+                Next
+              Else
+                sColl = New Collection
+                sColl.Add(aCode, "code")
+                sColl.Add($rData1["flditemname"], "item")
+                sColl.Add($rData1["flditemrate"], "rate")
+                sColl.Add($rData1["flditemqty"], "qty")
+                sColl.Add($rData1["fldditemamt"], "total")
+                sColl.Add($rData1["fldid"], "index")
+                sColl.Add($rData1["flditemtype"], "type")
+                sColl.Add($rData1[$tblpatbilling], "table")
+                xSNo.Add(sColl)
+              Endif
+
+            Endif
+          Endif
+        Endif
+      Next
+
+    Else
+      For Row = 0 To GridView2.Count - 1
+        $rData1.MoveTo(Row)
+        If Not $rData1["fldclaimid"] Then
+          aCode = ""
+          aCode = modClaimAPI.GetBillingItemAbbvName($rData1["flditemcode"])
+          If aCode Then
+            If $rData1["flditemqty"] Then
+
               If GridView2.IsSelected(Row) = True Then
                 sColl = New Collection
                 sColl.Add(aCode, "code")
@@ -674,12 +715,12 @@ Private Sub GetSalesClaim()
                 sColl.Add($rData1[$tblpatbilling], "table")
                 xSNo.Add(sColl)
               Endif
-            Endif
 
+            Endif
           Endif
         Endif
-      Endif
-    Next
+      Next
+    Endif
 
     If xSNo.Count Then
       hForm = New CimisAPIClaim(txtgridnhsi.Text, txtgridencid.Text, txtgridclaim.Text, NoDiagno, txtcomment.Text)

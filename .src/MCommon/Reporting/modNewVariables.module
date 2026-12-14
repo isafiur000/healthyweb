@@ -1,0 +1,51 @@
+' Gambas module file
+
+Private $Resuscitation_Var As String[] = ["Fluid", "Use of Vasopressors", "Use of Invasive Ventilation", "Use of Non-Invasive Ventilation", "CPR"]                      ''
+
+Public Function GetCustomVarValue(encid As String, sVar As String) As String
+
+  Dim xval As String
+
+  If sVar = "Resuscitation" Then
+    xval = GetResucitationValue(encid).Join(gb.NewLine)
+  Endif
+
+  Return xval
+
+End
+
+''-------------------------- Resuscitation -----------------------------------------------
+Private Function GetResucitationValue(encid As String) As String[]
+
+  Dim xList As String[]
+  Dim xvar As String
+  Dim res As Result
+  Dim asx As New String[]
+
+  xList = New String[]
+  For Each xvar In $Resuscitation_Var
+    If modSettings.ShowSettingFromFIle("Resuscitation/" & xvar) Then
+      asx = Split(modSettings.ShowSettingFromFIle("Resuscitation/" & xvar), ";")
+      res = modDatabase.$myConn.Exec("select fldid from tblpatbilling where fldencounterval=&1 and flditemname in(" & modMisc.GetInSyntaxSQL(asx).Join(",") & ")", encid)
+      If res.Available Then
+        xList.Add(xvar)
+      Endif
+    Endif
+  Next
+
+  Return xList
+
+End
+
+Public Sub SetResussicationVar()
+
+  Dim xvar As String
+
+  For Each xvar In $Resuscitation_Var
+    If modSettings.ShowSettingFromFIle("Resuscitation/" & xvar) Then
+    Else
+      modSettings.SaveSettingsToFile("Resuscitation/" & xvar, "")
+    Endif
+  Next
+
+End

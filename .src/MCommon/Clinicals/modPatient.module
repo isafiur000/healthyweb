@@ -570,23 +570,29 @@ Public Function GetPatientContactByPatNo(patno As String, Optional sCon As Conne
   Else
     $con = modDatabase.$myConn
   Endif
-  res = $con.Exec("select fldptcontact,fldencrypt from tblpatientinfo where fldpatientval=&1", patno)
-  If res.Available Then
-    If res["fldptcontact"] Then
-      If MMain.$RepoReportMode = True Then
-        xx = modPassword.DecryptPatData(res["fldptcontact"], res["fldencrypt"])
-      Else
-        If modBasic.$SuperUser = True Then
+
+  If modBasic.$PatNameFormat = "Encrypted" Then
+    xx = "***"
+  Else
+
+    res = $con.Exec("select fldptcontact,fldencrypt from tblpatientinfo where fldpatientval=&1", patno)
+    If res.Available Then
+      If res["fldptcontact"] Then
+        If MMain.$RepoReportMode = True Then
           xx = modPassword.DecryptPatData(res["fldptcontact"], res["fldencrypt"])
         Else
-          xx = res["fldptcontact"]
+          If modBasic.$SuperUser = True Then
+            xx = modPassword.DecryptPatData(res["fldptcontact"], res["fldencrypt"])
+          Else
+            xx = res["fldptcontact"]
+          Endif
         Endif
+      Else
+        xx = ""
       Endif
     Else
       xx = ""
     Endif
-  Else
-    xx = ""
   Endif
 
   Return xx
@@ -773,25 +779,31 @@ Public Function GetPatientExtCOdebyEnc(encid As String, Optional sCon As Connect
     $con = modDatabase.$myConn
   Endif
 
-  GetPatientDataColl(encid, $con)
-  If $PatProfileData.Exist(encid) Then
-    xx = $PatProfileData[encid]["fldptcode"]
-    If Not xx Then
-      xx = ""
-    Endif
-
+  If modBasic.$PatNameFormat = "Encrypted" Then
+    xx = "***"
   Else
-    res = $con.Exec("select fldptcode from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)
-    If res.Available Then
-      If res["fldptcode"] Then
-        xx = res["fldptcode"]
+
+    GetPatientDataColl(encid, $con)
+    If $PatProfileData.Exist(encid) Then
+      xx = $PatProfileData[encid]["fldptcode"]
+      If Not xx Then
+        xx = ""
+      Endif
+
+    Else
+      res = $con.Exec("select fldptcode from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)
+      If res.Available Then
+        If res["fldptcode"] Then
+          xx = res["fldptcode"]
+        Else
+          xx = ""
+        Endif
       Else
         xx = ""
       Endif
-    Else
-      xx = ""
     Endif
   Endif
+
   Return xx
 
 End
@@ -1268,39 +1280,44 @@ Public Function GetPatientContactByEnc(encid As String, Optional sCon As Connect
     $con = modDatabase.$myConn
   Endif
 
-  GetPatientDataColl(encid, $con)
-  If $PatProfileData.Exist(encid) Then
-    xcont = $PatProfileData[encid]["fldptcontact"]
-    If Not xcont Then
-      xcont = ""
-    Endif
-
+  If modBasic.$PatNameFormat = "Encrypted" Then
+    xval = "***"
   Else
-    res = $con.Exec("select fldptcontact,fldencrypt from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)
-    If res.Available Then
-      If res["fldptcontact"] Then
-        xcont = res["fldptcontact"]
+
+    GetPatientDataColl(encid, $con)
+    If $PatProfileData.Exist(encid) Then
+      xcont = $PatProfileData[encid]["fldptcontact"]
+      If Not xcont Then
+        xcont = ""
+      Endif
+
+    Else
+      res = $con.Exec("select fldptcontact,fldencrypt from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)
+      If res.Available Then
+        If res["fldptcontact"] Then
+          xcont = res["fldptcontact"]
+        Else
+          xcont = ""
+        Endif
       Else
         xcont = ""
       Endif
-    Else
-      xcont = ""
     Endif
-  Endif
 
-  If xcont Then
-    xencrypt = GetPatEncryptionbyEnc(encid, $con)
-    If MMain.$RepoReportMode = True Then
-      xval = modPassword.DecryptPatData(xcont, xencrypt)
-    Else
-      If modBasic.$SuperUser = True Then
+    If xcont Then
+      xencrypt = GetPatEncryptionbyEnc(encid, $con)
+      If MMain.$RepoReportMode = True Then
         xval = modPassword.DecryptPatData(xcont, xencrypt)
       Else
-        xval = xcont
+        If modBasic.$SuperUser = True Then
+          xval = modPassword.DecryptPatData(xcont, xencrypt)
+        Else
+          xval = xcont
+        Endif
       Endif
+    Else
+      xval = ""
     Endif
-  Else
-    xval = ""
   Endif
 
   Return xval
@@ -1321,39 +1338,44 @@ Public Function GetPatientEmail(encid As String, Optional sCon As Connection) As
     $con = modDatabase.$myConn
   Endif
 
-  GetPatientDataColl(encid, $con)
-  If $PatProfileData.Exist(encid) Then
-    smail = $PatProfileData[encid]["fldemail"]
-    If Not smail Then
-      smail = ""
-    Endif
-
+  If modBasic.$PatNameFormat = "Encrypted" Then
+    xval = "***"
   Else
-    res = $con.Exec("select fldemail,fldencrypt from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)                                                     ''
-    If res.Available Then
-      If res["fldemail"] Then
-        smail = res["fldemail"]
+
+    GetPatientDataColl(encid, $con)
+    If $PatProfileData.Exist(encid) Then
+      smail = $PatProfileData[encid]["fldemail"]
+      If Not smail Then
+        smail = ""
+      Endif
+
+    Else
+      res = $con.Exec("select fldemail,fldencrypt from tblpatientinfo where fldpatientval in(select fldpatientval from tblencounter where fldencounterval=&1)", encid)                                                     ''
+      If res.Available Then
+        If res["fldemail"] Then
+          smail = res["fldemail"]
+        Else
+          smail = ""
+        Endif
       Else
         smail = ""
       Endif
-    Else
-      smail = ""
     Endif
-  Endif
 
-  If smail Then
-    xencrypt = GetPatEncryptionbyEnc(encid, $con)
-    If MMain.$RepoReportMode = True Then
-      xval = modPassword.DecryptPatData(smail, xencrypt)
-    Else
-      If modBasic.$SuperUser = True Then
+    If smail Then
+      xencrypt = GetPatEncryptionbyEnc(encid, $con)
+      If MMain.$RepoReportMode = True Then
         xval = modPassword.DecryptPatData(smail, xencrypt)
       Else
-        xval = smail
+        If modBasic.$SuperUser = True Then
+          xval = modPassword.DecryptPatData(smail, xencrypt)
+        Else
+          xval = smail
+        Endif
       Endif
+    Else
+      xval = ""
     Endif
-  Else
-    xval = ""
   Endif
 
   Return xval
