@@ -1,0 +1,90 @@
+' Gambas class file
+
+Private $sUser As String
+Private $sFormat As String
+Private $sIndex As Long
+
+Public Sub _new(sUser As String, sFormat As String, idx As Long)
+
+  $sUser = sUser
+  $sFormat = sFormat
+  $sIndex = idx
+  If $sIndex = 0 Then
+    pnlsave.Visible = True
+    pnljob.Visible = False
+  Else
+    pnlsave.Visible = False
+    pnljob.Visible = True
+    ShowEntry($sIndex)
+    pnlleft.Visible = False
+    pnlright.Visible = False
+  Endif
+
+End
+
+Private Sub ShowEntry(idx As Long)
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Find("tblmpcomplaints", "fldid=&1", idx)
+  If res.Available Then
+    txtfullname.Text = res["fldfullname"]
+    modMPVisit.SHowSelectdRadioValue(pnlconsitiency, res["fldconstituency"])
+    modMPVisit.SHowSelectdRadioValue(pnlpalika, res["fldmunicipal"])
+    cmbward.Text = res["fldward"]
+    txtvillage.Text = res["fldvillage"]
+    txtmobile.Text = res["fldmobile"]
+    cmbmainproblem.Text = res["fldproblem"]
+    txtprobdetail.Text = res["flddetail"]
+    modMPVisit.SHowSelectdRadioValue(txtproburgency, res["fldurgency"])
+    cmbstatus.Text = res["fldstatus"]
+  Endif
+
+End
+
+Public Sub btnsave_Click()
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Create("tblmpcomplaints")
+  res["fldfullname"] = txtfullname.Text
+  res["fldconstituency"] = modMPVisit.GetSingleRadioValue(pnlconsitiency)
+  res["fldmunicipal"] = modMPVisit.GetSingleRadioValue(pnlpalika)
+  res["fldward"] = cmbward.Text
+  res["fldvillage"] = txtvillage.Text
+  res["fldmobile"] = txtmobile.Text
+  res["fldproblem"] = cmbmainproblem.Text
+  res["flddetail"] = txtprobdetail.Text
+  res["fldurgency"] = modMPVisit.GetSingleRadioValue(txtproburgency)
+
+  res["fldstatus"] = "Pending"
+
+  res["flduserid"] = $sUser
+  res["fldtime"] = Now()
+  res["fldhostuser"] = CGI["HTTP_USER_AGENT"]
+  res["fldhostip"] = CGI["REMOTE_ADDR"] & ":" & CGI["REMOTE_PORT"]
+  res["fldhostname"] = CGI["SERVER_SOFTWARE"] & ":" & Application.Name & "-" & Application.Version
+  res.Update
+  Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information saved", modBasic.$BalloonDelay))
+  btnsave.Enabled = False
+
+End
+
+Public Sub btnupdate_Click()
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Edit("tblmpcomplaints", "fldid=&1", $sIndex)
+  If res.Available Then
+    res["fldjobassigned"] = cmbassigned.Text
+    res["fldjobclassify"] = cmbreclassify.Text
+    res["fldjobmpneed"] = cmbjobmpneed.Text
+    res["fldjobbody"] = cmbresponsebody.Text
+    res["fldstatus"] = cmbstatus.Text
+    res["fldturntime"] = cmbturnaround.Text
+    res["fldjobfeedback"] = cmbfeedback.Text
+    res.Update
+    Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information updated", modBasic.$BalloonDelay))
+  Endif
+
+End

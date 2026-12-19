@@ -87,6 +87,12 @@ Private $SysFallUser As String
 Private $SysFallPass As String
 Private $SysFallPort As String
 
+Private $SysLogService As String
+Public $SysLogHost As String
+Private $SysLogUser As String
+Private $SysLogPass As String
+Private $SysLogPort As String
+
 Private $SysSyncService As String
 Public $SysSyncHost As String
 Private $SysSyncUser As String
@@ -100,14 +106,6 @@ Public $SysFTPPass As String
 Public $SysFTPSSL As String
 Public $SysFTPCert As String
 ''------------------ END ------------------
-
-Private $DBType As String
-Private $DBHost As String
-Private $DBName As String
-Private $DBLog As String
-Private $UserName As String
-Private $UserPassword As String
-Private $sPort As String
 
 Public $conTarget As String
 Public $SessionCode As String
@@ -437,6 +435,12 @@ Public Sub ReadConfigFile()
   $SysFallPass = modPassword.DecryptDBPass(modControlSub.ShowSettingValue(xfile, "SystemFallback/Password"), $SysUseSSL)
   $SysFallPort = modControlSub.ShowSettingValue(xfile, "SystemFallback/Port")
 
+  $SysLogService = modControlSub.ShowSettingValue(xfile, "SystemLog/Service")
+  $SysLogHost = modControlSub.ShowSettingValue(xfile, "SystemLog/Host")
+  $SysLogUser = modControlSub.ShowSettingValue(xfile, "SystemLog/User")
+  $SysLogPass = modPassword.DecryptDBPass(modControlSub.ShowSettingValue(xfile, "SystemLog/Password"), $SysUseSSL)
+  $SysLogPort = modControlSub.ShowSettingValue(xfile, "SystemLog/Port")
+
   $SysSyncService = modControlSub.ShowSettingValue(xfile, "SystemSync/Service")
   $SysSyncHost = modControlSub.ShowSettingValue(xfile, "SystemSync/Host")
   $SysSyncUser = modControlSub.ShowSettingValue(xfile, "SystemSync/User")
@@ -472,48 +476,55 @@ Public Sub ICDTablesConnection()
 
 End
 
+''------------------- connect Main DB ----------------
 Public Sub ConnectionMain()
+
+  Dim xDBType As String
+  Dim xDBHost As String
+  Dim xDBName As String
+  Dim xUserName As String
+  Dim xPassword As String
+  Dim xsPort As String
 
   ReadConfigFile()
   $conTarget = modSettings.ShowSettingFromFIle("SISH_Connection/ConnectionType")
   If $conTarget = "Remote" Then
-    $DBType = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteService")
-    $DBHost = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteHost")
-    $DBName = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteDatabase")
-    $DBLog = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteDatabase")
-    $UserName = UnBase64(modSettings.ShowSettingFromFIle("SISH_Connection/RemoteUser"))
-    $UserPassword = UnBase64(modSettings.ShowSettingFromFIle("SISH_Connection/RemotePass"))
-    $sPort = modSettings.ShowSettingFromFIle("SISH_Connection/RemotePort")
+    xDBType = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteService")
+    xDBHost = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteHost")
+    xDBName = modSettings.ShowSettingFromFIle("SISH_Connection/RemoteDatabase")
+    xUserName = UnBase64(modSettings.ShowSettingFromFIle("SISH_Connection/RemoteUser"))
+    xPassword = UnBase64(modSettings.ShowSettingFromFIle("SISH_Connection/RemotePass"))
+    xsPort = modSettings.ShowSettingFromFIle("SISH_Connection/RemotePort")
   Else
-    $DBType = $SysMainService
-    $DBHost = $SysMainHost
-    $DBName = $SysDataBase
-    $DBLog = $SysLogDataBase
-    $UserName = $SysMainUser
-    $UserPassword = $SysMainPassword
-    $sPort = $SysMainPort
+    xDBType = $SysMainService
+    xDBHost = $SysMainHost
+    xDBName = $SysDataBase
+    xUserName = $SysMainUser
+    xPassword = $SysMainPassword
+    xsPort = $SysMainPort
   Endif
 
-  If $sPort Then
-    modDatabase.$myConn = modDBApp.OpenConnection($DBType, $DBHost, $DBName, $UserName, $UserPassword, $sPort)
-    modDatabase.$logConn = modDBApp.OpenConnection($DBType, $DBHost, $DBLog, $UserName, $UserPassword, $sPort)
+  If xsPort Then
+    modDatabase.$myConn = modDBApp.OpenConnection(xDBType, xDBHost, xDBName, xUserName, xPassword, xsPort)
   Else
-    modDatabase.$myConn = modDBApp.OpenConnection($DBType, $DBHost, $DBName, $UserName, $UserPassword)
-    modDatabase.$logConn = modDBApp.OpenConnection($DBType, $DBHost, $DBLog, $UserName, $UserPassword)
+    modDatabase.$myConn = modDBApp.OpenConnection(xDBType, xDBHost, xDBName, xUserName, xPassword)
   Endif
 
-  If modDatabase.$myConn.Opened = True And If modDatabase.$logConn.Opened = True Then
-    modBasic.DebugString("App connected to " & $DBName & " on Main Server at " & $DBHost & " . Database Driver: " & CStr(modDatabase.$myConn.Version))
-    modBasic.DebugString("App connected to " & $DBLog & " on Main Server at " & $DBHost & " . Database Driver: " & CStr(modDatabase.$logConn.Version))
+  If modDatabase.$myConn.Opened = True Then
+    modBasic.DebugString("App connected to Main Database '" & xDBName & "' on Main Server at '" & xDBHost & "' . Database Driver: " & CStr(modDatabase.$myConn.Version))
     ConnectionExtra()
     ConnectionSync()
   Else
     If $conTarget = "Remote" Then
     Else
-      modBasic.DebugString("Unable to connect " & $DBName & " on Main Server at " & $DBHost & " . Attempting to connect Fallback Server.")
+      modBasic.DebugString("Unable to connect to Main Database '" & xDBName & "' on Main Server at '" & xDBHost & "' . Attempting to connect Fallback Server.")
       ConnectionFallBack()
     Endif
   Endif
+
+  ''open Log DB
+  ConnectionLogDB()
+
   ''medical connection
   modDatabase.$medConn = modDatabase.$myConn
 
@@ -521,34 +532,15 @@ End
 
 Private Sub ConnectionFallBack()
 
-  Dim UserName As String
-  Dim UserPassword As String
-  Dim DBName As String
-  Dim DBLog As String
-  Dim DBType As String
-  Dim DBHost As String
-  Dim sPort As String
-
-  DBName = $SysDataBase
-  DBLog = $SysLogDataBase
-  DBType = $SysFallService
-  DBHost = $SysFallHost
-  UserName = $SysFallUser
-  UserPassword = $SysFallPass
-  sPort = $SysFallPort
-
-  If DBType And If DBHost Then
-    If sPort Then
-      modDatabase.$myConn = modDBApp.OpenConnection(DBType, DBHost, DBName, UserName, UserPassword, sPort)
-      modDatabase.$logConn = modDBApp.OpenConnection(DBType, DBHost, DBLog, UserName, UserPassword, sPort)
+  If $SysFallService And If $SysFallHost Then
+    If $SysFallPort Then
+      modDatabase.$myConn = modDBApp.OpenConnection($SysFallService, $SysFallHost, $SysDataBase, $SysFallUser, $SysFallPass, $SysFallPort)
     Else
-      modDatabase.$myConn = modDBApp.OpenConnection(DBType, DBHost, DBName, UserName, UserPassword)
-      modDatabase.$logConn = modDBApp.OpenConnection(DBType, DBHost, DBLog, UserName, UserPassword)
+      modDatabase.$myConn = modDBApp.OpenConnection($SysFallService, $SysFallHost, $SysDataBase, $SysFallUser, $SysFallPass)
     Endif
 
-    If modDatabase.$myConn.Opened = True And If modDatabase.$logConn.Opened = True Then
-      modBasic.DebugString("App connected to " & DBName & " on Fallback Server at " & DBHost & " . Database Driver: " & CStr(modDatabase.$myConn.Version))
-      modBasic.DebugString("App connected to " & DBLog & " on Fallback Server at " & DBHost & " . Database Driver: " & CStr(modDatabase.$logConn.Version))
+    If modDatabase.$myConn.Opened = True Then
+      modBasic.DebugString("App connected to Main Database '" & $SysDataBase & "' on FallbackServer at '" & $SysFallHost & "' . Database Driver: " & CStr(modDatabase.$myConn.Version))
       ConnectionExtra()
       ConnectionSync()
     Else
@@ -561,55 +553,90 @@ Private Sub ConnectionFallBack()
 
 End
 
-Private Sub ConnectionExtra()
+''------------------- connect Log DB ----------------
+Private Sub ConnectionLogDB()
 
-  Dim UserName As String
-  Dim UserPassword As String
-  Dim DBName As String
-  Dim DBLog As String
-  Dim DBType As String
-  Dim DBHost As String
-  Dim sPort As String
+  Dim xDBType As String
+  Dim xDBHost As String
+  Dim xDBName As String
+  Dim xUserName As String
+  Dim xPassword As String
+  Dim xsPort As String
 
-  If $conTarget = "Remote" Then
-    DBName = $DBName
-    DBLog = $DBName
-    DBType = $DBType
-    DBHost = $DBHost
-    UserName = $UserName
-    UserPassword = $UserPassword
-    sPort = $sPort
+  If $SysLogDataBase Then
+    xDBName = $SysLogDataBase
   Else
-    DBName = $SysDataBase
-    DBLog = $SysLogDataBase
-    DBType = $SysExtService
-    DBHost = $SysExtHost
-    UserName = $SysExtUser
-    UserPassword = $SysExtPass
-    sPort = $SysExtPort
+    xDBName = $SysDataBase
   Endif
 
-  If DBType And If DBHost Then
-    If sPort Then
-      modDatabase.$readConn = modDBApp.OpenConnection(DBType, DBHost, DBName, UserName, UserPassword, sPort)
-      modDatabase.$logreadConn = modDBApp.OpenConnection(DBType, DBHost, DBLog, UserName, UserPassword, sPort)
+  If $SysLogService And If $SysLogHost Then
+    xDBType = $SysLogService
+    xDBHost = $SysLogHost
+    xUserName = $SysLogUser
+    xPassword = $SysLogPass
+    xsPort = $SysLogPort
+  Else
+    xDBType = $SysMainService
+    xDBHost = $SysMainHost
+    xUserName = $SysMainUser
+    xPassword = $SysMainPassword
+    xsPort = $SysMainPort
+  Endif
+
+  If $SysLogPort Then
+    modDatabase.$logConn = modDBApp.OpenConnection(xDBType, xDBHost, xDBName, xUserName, xPassword, xsPort)
+  Else
+    modDatabase.$logConn = modDBApp.OpenConnection(xDBType, xDBHost, xDBName, xUserName, xPassword)
+  Endif
+
+  If modDatabase.$logConn.Opened = True Then
+    modBasic.DebugString("App connected to Log Database '" & xDBName & "' on Main Server at '" & xDBHost & "' . Database Driver: " & CStr(modDatabase.$logConn.Version))
+  Else
+    ConnectionLogFallBack()
+  Endif
+
+End
+
+Private Sub ConnectionLogFallBack()
+
+  If $SysFallService And If $SysFallHost Then
+    If $SysFallPort Then
+      modDatabase.$logConn = modDBApp.OpenConnection($SysFallService, $SysFallHost, $SysLogDataBase, $SysFallUser, $SysFallPass, $SysFallPort)
     Else
-      modDatabase.$readConn = modDBApp.OpenConnection(DBType, DBHost, DBName, UserName, UserPassword)
-      modDatabase.$logreadConn = modDBApp.OpenConnection(DBType, DBHost, DBLog, UserName, UserPassword)
+      modDatabase.$logConn = modDBApp.OpenConnection($SysFallService, $SysFallHost, $SysLogDataBase, $SysFallUser, $SysFallPass)
+    Endif
+
+    If modDatabase.$logConn.Opened = True Then
+      modBasic.DebugString("App connected to Log Database '" & $SysLogDataBase & "' on Fallback Server at '" & $SysFallHost & "' . Database Driver: " & CStr(modDatabase.$logConn.Version))
+    Endif
+  Endif
+
+End
+
+''------------------- Other connections --------------------------
+Private Sub ConnectionExtra()
+
+  ''Main Database
+  If $SysExtService And If $SysExtHost Then
+    If $SysExtPort Then
+      modDatabase.$readConn = modDBApp.OpenConnection($SysExtService, $SysExtHost, $SysDataBase, $SysExtUser, $SysExtPass, $SysExtPort)
+    Else
+      modDatabase.$readConn = modDBApp.OpenConnection($SysExtService, $SysExtHost, $SysDataBase, $SysExtUser, $SysExtPass)
     Endif
     If modDatabase.$readConn.Opened = False Then
       modDatabase.$readConn = modDatabase.$myConn
-      modDatabase.$logreadConn = modDatabase.$logConn
       modBasic.DebugString("Main/Fallback Server used as Read Server")
     Else
-      modBasic.DebugString("App connected to " & DBName & " on Read Server at " & DBHost & " . Database Driver: " & CStr(modDatabase.$readConn.Version))
+      modBasic.DebugString("App connected to Read Database '" & $SysDataBase & "' on Server at '" & $SysExtHost & "' . URL is: " & modDatabase.$readConn.Url)
     Endif
 
   Else
     modDatabase.$readConn = modDatabase.$myConn
-    modDatabase.$logreadConn = modDatabase.$logConn
     modBasic.DebugString("Main/Fallback Server used as Read Server")
   Endif
+
+  ''Log Database
+  modDatabase.$logreadConn = modDatabase.$logConn
 
 End
 
@@ -623,23 +650,13 @@ Private Sub ConnectionSync()
   Dim DBHost As String
   Dim sPort As String
 
-  If $conTarget = "Remote" Then
-    DBName = $DBName
-    DBLog = $DBName
-    DBType = $DBType
-    DBHost = $DBHost
-    UserName = $UserName
-    UserPassword = $UserPassword
-    sPort = $sPort
-  Else
-    DBName = $SysDataBase
-    DBLog = $SysLogDataBase
-    DBType = $SysSyncService
-    DBHost = $SysSyncHost
-    UserName = $SysSyncUser
-    UserPassword = $SysSyncPass
-    sPort = $SysSyncPort
-  Endif
+  DBName = $SysDataBase
+  DBLog = $SysLogDataBase
+  DBType = $SysSyncService
+  DBHost = $SysSyncHost
+  UserName = $SysSyncUser
+  UserPassword = $SysSyncPass
+  sPort = $SysSyncPort
 
   If sPort Then
     modDatabase.$slaveConn = modDBApp.OpenConnection(DBType, DBHost, DBName, UserName, UserPassword, sPort)

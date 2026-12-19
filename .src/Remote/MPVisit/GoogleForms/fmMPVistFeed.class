@@ -1,0 +1,68 @@
+' Gambas class file
+
+Private $sUser As String
+Private $sFormat As String
+Private $sIndex As Long
+
+Public Sub _new(sUser As String, sFormat As String, idx As Long)
+
+  $sUser = sUser
+  $sFormat = sFormat
+  $sIndex = idx
+  If $sIndex = 0 Then
+    btnsave.Visible = True
+  Else
+    btnsave.Visible = False
+    ShowEntry($sIndex)
+    pnlleft.Visible = False
+    pnlright.Visible = False
+  Endif
+
+End
+
+Private Sub ShowEntry(idx As Long)
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Find("tblmpfeedback", "fldid=&1", idx)
+  If res.Available Then
+    txtname.Text = res["fldfullname"]
+    txtmobile.Text = res["fldmobile"]
+    txtprogramname.Text = res["fldprogname"]
+    dtprogram.Value = res["fldprogdate"]
+    modMPVisit.SHowSelectdRadioValue(pnlorganizecom, res["fldorgancomm"])
+    modMPVisit.SHowSelectdRadioValue(pnlpaticipnum, res["fldpaticipcount"])
+    modMPVisit.SHowSelectdRadioValue(pnlstarsecret, res["fldsecrstar"])
+    modMPVisit.SHowSelectdRadioValue(pnlstartreact, res["fldparticipstar"])
+    modMPVisit.SHowSelectdRadioValue(pnlstarMOP, res["fldspeectstar"])
+    txtimprove.Text = res["fldimprove"]
+  Endif
+
+End
+
+Public Sub btnsave_Click()
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Create("tblmpfeedback")
+  res["fldfullname"] = txtname.Text
+  res["fldmobile"] = txtmobile.Text
+  res["fldprogname"] = txtprogramname.Text
+  res["fldprogdate"] = dtprogram.Value
+  res["fldorgancomm"] = modMPVisit.GetSingleRadioValue(pnlorganizecom)
+  res["fldpaticipcount"] = modMPVisit.GetSingleRadioValue(pnlpaticipnum)
+  res["fldsecrstar"] = modMPVisit.GetSingleRadioValue(pnlstarsecret)
+  res["fldparticipstar"] = modMPVisit.GetSingleRadioValue(pnlstartreact)
+  res["fldspeectstar"] = modMPVisit.GetSingleRadioValue(pnlstarMOP)
+  res["fldimprove"] = txtimprove.Text
+
+  res["flduserid"] = $sUser
+  res["fldtime"] = Now()
+  res["fldhostuser"] = CGI["HTTP_USER_AGENT"]
+  res["fldhostip"] = CGI["REMOTE_ADDR"] & ":" & CGI["REMOTE_PORT"]
+  res["fldhostname"] = CGI["SERVER_SOFTWARE"] & ":" & Application.Name & "-" & Application.Version
+  res.Update
+  Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information saved", modBasic.$BalloonDelay))
+  btnsave.Enabled = False
+
+End

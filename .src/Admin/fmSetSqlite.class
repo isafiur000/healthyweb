@@ -9,7 +9,7 @@ Public Sub _new()
   WebForm.Debug = True
   modHelpVariable.MakeWorkingDir()
 
-  cmbformat.List = ["HIS", "REP", "Dashboard", "Complaints"]
+  cmbformat.List = ["HIS", "REP", "Dashboard", "MPVisit"]
   cmbtype.List = ["sqlite3", "mysql", "postgresql", "odbc"]
   cmbtype2.List = ["sqlite3", "mysql", "postgresql", "odbc"]
   cmbtype3.List = ["sqlite3", "mysql", "postgresql", "odbc"]
@@ -444,8 +444,8 @@ Private Sub CreateDBTables()
       modDBTables.$DbFormat = cmbformat.Text
       If cmbformat.Text = "Dashboard" Then
         modDBGroup.CreateDatabaseForDashboard(modDatabase.$myConn)
-      Else If cmbformat.Text = "Complaints" Then
-        modDBGroup.CreateDatabaseForComplaints(modDatabase.$myConn)
+      Else If cmbformat.Text = "MPVisit" Then
+        modDBGroup.CreateDatabaseForMPVisits(modDatabase.$myConn)
       Else If cmbformat.Text = "REP" Then
         modDBGroup.CreateDatabaseForSish(modDatabase.$myConn)
         If txtlogcreate.Text Then
@@ -689,10 +689,24 @@ End
 Public Sub btnadmin_Click()
 
   Dim rs As Result
+  Dim res As Result
 
-  rs = modDatabase.$myConn.Exec("select flduserid from tbluser")
-  If rs.Available = False Then
-    modAppSupport.AddRecordLoginParam(modDatabase.$myConn, txtaduser.Text, Trim(txtadpass.Text), Trim(txtadroot.Text), txtcomp.Text, chkadmin.Text)             ''
+  If cmbformat.Text = "MPVisit" Then
+    rs = modDatabase.$myConn.Exec("select fldusrcode from tblcomplaintusers")
+    If rs.Available = False Then
+      res = modDatabase.$myConn.Create("tblcomplaintusers")
+      res["fldusrcode"] = txtaduser.Text
+      res["fldcategory"] = "Secretariat"
+      res["fldpassword"] = modPassword.EncryptSimple(Trim(txtadpass.Text))
+      res["fldstatus"] = "Active"
+      res.Update
+      Message.Info(("Information Updated"), "OK")
+    Endif
+  Else
+    rs = modDatabase.$myConn.Exec("select flduserid from tbluser")
+    If rs.Available = False Then
+      modAppSupport.AddRecordLoginParam(modDatabase.$myConn, txtaduser.Text, Trim(txtadpass.Text), Trim(txtadroot.Text), txtcomp.Text, chkadmin.Text)             ''
+    Endif
   Endif
 
 End
