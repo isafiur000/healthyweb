@@ -1,0 +1,58 @@
+' Gambas class file
+
+Private $rData As Result
+Private $aMyFields As String[]
+
+Public Sub _new()
+
+  WebDateChooser1.Value = Now()
+  FillVisitTable()
+
+End
+
+Public Sub btnupdate_Click()
+
+  If txtprogram.Text And If dtvisitMP.Value Then
+    modMPVisit.AssignVisitDate(txtprogram.Text, dtvisitMP.Value, cmbmunicipal.Text, cmbward.Text)
+    Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information updated", modBasic.$BalloonDelay))
+  Endif
+
+End
+
+Public Sub WebDateChooser1_Change()
+
+  FillVisitTable()
+
+End
+
+Private Sub FillVisitTable()
+
+  Dim sql As String
+
+  sql = "select fldid,fldjobdate,fldprogramname,fldmunicipal,fldward from tblmpvisitdate where fldjobdate>=&1 and fldjobdate<=&2 ORDER BY fldjobdate ASC"
+  $rData = modDatabase.$myConn.Exec(sql, modDate.StartSqlDate(WebDateChooser1.Value), modDate.EndSqlDate(WebDateChooser1.Value))
+  $aMyFields = New String[]
+  modGridView.ReadSmallData(GridView1, $rData, $aMyFields)
+
+  With GridView1
+    .Columns[0].Hidden = True
+
+    .Columns[1].Text = "Time"
+    .Columns[2].Text = "Program"
+    .Columns[3].Text = "Municipality"
+    .Columns[4].Text = "Ward"
+  End With
+
+End
+
+Public Sub GridView1_Data(Row As Integer, Column As Integer, Data As WebTableData)
+
+  $rData.MoveTo(Row)
+  modGridView.GridViewDecoration(Data, Row)
+  If Column = 1 Then
+    Data.Text = modReportVar.GetDateTimeReport($rData[$aMyFields[Column]], gb.MediumTime)
+  Else
+    Data.Text = $rData[$aMyFields[Column]]
+  Endif
+
+End

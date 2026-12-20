@@ -1,0 +1,109 @@
+' Gambas class file
+
+Private $sUser As String
+Private $sFormat As String
+Private $sIndex As Long
+
+Public Sub _new(sUser As String, sFormat As String, idx As Long)
+
+  $sUser = sUser
+  $sFormat = sFormat
+  $sIndex = idx
+  If $sIndex = 0 Then
+    pnlsave.Visible = True
+    pnljob.Visible = False
+  Else
+    pnlsave.Visible = False
+    pnljob.Visible = True
+    ShowEntry($sIndex)
+    pnlleft.Visible = False
+    pnlright.Visible = False
+  Endif
+
+End
+
+Private Sub ShowEntry(idx As Long)
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Find("tblmpscreening", "fldid=&1", idx)
+  If res.Available Then
+    txtfullname.Text = res["fldfullname"]
+    txtmobilenum.Text = res["fldmobile"]
+    cmbmunicipal.Text = res["fldmunicipal"]
+    cmbward.Text = res["fldward"]
+    txtvillage.Text = res["fldvillage"]
+    modMPVisit.SHowSelectCheckValue(pnlobjective, res["fldobjective"])
+    modMPVisit.SHowSelectCheckValue(pnlvisittype, res["fldvisittype"])
+    modMPVisit.SHowSelectCheckValue(pnlvisitpriority, res["fldpriority"])
+
+    txtremark.Text = res["fldjobremark"]
+    cmbverified.Text = res["fldjobverify"]
+    cmbaction.Text = res["fldjobaction"]
+    txtvisitrating.Text = res["fldjobrating"]
+    dtvisitMP.Value = res["fldjobdate"]
+    If res["fldjobdate"] Then
+      lblmessage.Text = "Visit Date Assigned"
+    Endif
+  Endif
+
+End
+
+Public Sub btnsave_Click()
+
+  Dim res As Result
+
+  If txtfullname.Text Then
+    res = modDatabase.$myConn.Create("tblmpscreening")
+    res["fldfullname"] = txtfullname.Text
+    res["fldmobile"] = txtmobilenum.Text
+    res["fldmunicipal"] = cmbmunicipal.Text
+    res["fldward"] = cmbward.Text
+    res["fldvillage"] = txtvillage.Text
+    res["fldobjective"] = modMPVisit.GetMultipleCheckValue(pnlobjective)
+    res["fldvisittype"] = modMPVisit.GetMultipleCheckValue(pnlvisittype)
+    res["fldpriority"] = modMPVisit.GetMultipleCheckValue(pnlvisitpriority)
+
+    res["flduserid"] = $sUser
+    res["fldtime"] = Now()
+    res["fldhostuser"] = CGI["HTTP_USER_AGENT"]
+    res["fldhostip"] = CGI["REMOTE_ADDR"] & ":" & CGI["REMOTE_PORT"]
+    res["fldhostname"] = CGI["SERVER_SOFTWARE"] & ":" & Application.Name & "-" & Application.Version
+    res.Update
+    Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information saved", modBasic.$BalloonDelay))
+    btnsave.Enabled = False
+  Endif
+
+End
+
+Public Sub btnupdate_Click()
+
+  Dim res As Result
+
+  res = modDatabase.$myConn.Edit("tblmpscreening", "fldid=&1", $sIndex)
+  If res.Available Then
+    res["fldjobremark"] = txtremark.Text
+    res["fldjobverify"] = cmbverified.Text
+    res["fldjobaction"] = cmbaction.Text
+    res["fldjobrating"] = txtvisitrating.Text
+    res.Update
+    Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information updated", modBasic.$BalloonDelay))
+  Endif
+
+End
+
+Public Sub btnaddcalend_Click()
+
+  Dim res As Result
+
+  If txtfullname.Text And If dtvisitMP.Value Then
+    res = modDatabase.$myConn.Edit("tblmpscreening", "fldid=&1", $sIndex)
+    If res.Available Then
+      res["fldjobdate"] = dtvisitMP.Value
+      res.Update
+      modMPVisit.AssignVisitDate(txtfullname.Text, dtvisitMP.Value, cmbmunicipal.Text, cmbward.Text, "tblmpscreening", $sIndex)
+      Me.Exec(Subst("Toastify({text: '&1', duration: &2}).showToast()", "Information updated", modBasic.$BalloonDelay))
+    Endif
+  Endif
+
+End
