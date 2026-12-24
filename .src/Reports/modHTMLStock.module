@@ -1855,24 +1855,27 @@ Public Function GetConsumeFromCompSummary(dtfir As Date, dtlast As Date, sComp A
 
 End
 
-Public Function GetTenderListSummary(dtfir As Date, dtlast As Date) As String
+Public Function GetTenderListSummary() As String
 
   Dim $BillingReport As CReportHTML
   Dim asx As New String[0]
   Dim res As Result
   Dim rex As Result
+  Dim xpurqty As Float
 
-  $BillingReport = New CReportHTML([("START"), ("END"), ("CATEGORY"), ("PARTICULARS"), ("MAX RATE"), ("MAX QTY")], "", "")
+  $BillingReport = New CReportHTML([("START"), ("END"), ("CATEGORY"), ("PARTICULARS"), ("MAX RATE"), ("MAX QTY"), ("RECV QTY")], "", "")
   $BillingReport.UserData.Add("TENDER LIST", "PARAM1")
-  $BillingReport.UserData.Add("DATE: " & modReportVar.GetDateTimeReport(dtfir, gb.MediumDate) & " TO " & modReportVar.GetDateTimeReport(dtlast, gb.MediumDate), "PARAM2")
+  $BillingReport.UserData.Add(modReportVar.GetDateTimeReport(Now(), gb.GeneralDate), "PARAM2")
 
-  rex = modDatabase.$syConn.Exec("select distinct(fldsuppname) as fldsuppname from tbltenderlist where fldfromdate>=&1 and fldtodate<=&2 and fldsav=&3", dtfir, dtlast, True)
+  rex = modDatabase.$syConn.Exec("select distinct(fldsuppname) as fldsuppname from tbltenderlist where fldstatus=&1 and fldsav=&2", "Active", True)
   If rex.Available Then
     For Each rex
       $BillingReport.AddChapter(rex["fldsuppname"])
 
-      res = modDatabase.$syConn.Exec("select fldfromdate,fldtodate,fldcategory,fldstockid,fldmaxcost,fldtotalqty from tbltenderlist where fldfromdate>=&1 and fldtodate<=&2 and fldsav=&3 and fldsuppname=&4", dtfir, dtlast, True, rex["fldsuppname"])
+      res = modDatabase.$syConn.Exec("select fldid,fldfromdate,fldtodate,fldcategory,fldstockid,fldmaxcost,fldtotalqty from tbltenderlist where fldstatus=&1 and fldsav=&2 and fldsuppname=&3", "Active", True, rex["fldsuppname"])
       If res.Available Then
+        xpurqty = 0
+        xpurqty = modStock.GetPurchasedTenderItemQty(res["fldid"])
         For Each res
           With asx
             .Add(modReportVar.GetDateTimeReport(res["fldfromdate"], gb.MediumDate))
@@ -1880,7 +1883,8 @@ Public Function GetTenderListSummary(dtfir As Date, dtlast As Date) As String
             .Add(res["fldcategory"])
             .Add(res["fldstockid"])
             .Add(modReportVar.GetLocaleNumberFormat(res["fldmaxcost"], gb.Currency))
-            .Add(modReportVar.GetLocaleNumberFormat(res["fldtotalqty"], -2))
+            .Add(res["fldtotalqty"])
+            .Add(xpurqty)
           End With
           $BillingReport.Add(asx)
           asx.Clear()

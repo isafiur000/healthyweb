@@ -5,10 +5,19 @@ Private $aMyFields As String[]
 Private $totalrec As Long
 Private $sPath As String
 
+Private $SaveFormat As String
+
 Public Sub _new()
 
   cmbcategory.List = ["Document", "Audio File", "Image File", "Public File", "Video File"]
   rbpersonal.Value = True
+
+  If MMain.$SISHAppMode = "MPVisit" Then
+    $SaveFormat = "FTP"
+  Else
+    $SaveFormat = modMisc.BlobTarget("Personal")
+  Endif
+
   ButtonSetting()
   SpinBox1.Value = 0
   BlankAll()
@@ -303,7 +312,7 @@ Public Sub btnOK_Click()
       Endif
     Endif
 
-    If modMisc.BlobTarget("Personal") = "FTP" Then
+    If $SaveFormat = "FTP" Then
       xblobfile = modFTPSub.SendBlobToFTP(hFile, modBasic.$lbluser, "Personal")
     Else
       xblobfile = File.Load(hFile)
@@ -311,7 +320,7 @@ Public Sub btnOK_Click()
     If xblobfile Then
       res = modDatabase.$logConn.Create("tblpersonal")
       res["fldcateg"] = cmbcategory.Text
-      If modMisc.BlobTarget("Personal") = "FTP" Then
+      If $SaveFormat = "FTP" Then
         res["fldblob"] = ""
         res["fldlink"] = xblobfile
       Else
@@ -406,11 +415,11 @@ End
 Public Sub btnemailnew_Click()
 
   Dim hForm As FmRemoteMail
-  Dim xx As String[]
+  Dim xx As String
 
   If GridView1.Selection.Count Then
     $rData.MoveTo(GridView1.Selection[0])
-    xx = New String[]
+    xx = ""
     hForm = New FmRemoteMail(xx, GetPersonalFile($rData["perid"]), "Personal File", $rData["flddetail"])
     hForm.ShowModal()
   Endif

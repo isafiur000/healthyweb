@@ -1,6 +1,7 @@
 ' Gambas module file
 
 Public $patReportColl As Collection
+Public $patContextColl As Collection
 
 Private Function AddCustomReport(stChapter As String, stObservation As String) As String[]
 
@@ -88,7 +89,7 @@ End
 Public Function ShowCompleteReport(encid As String, xList As String[], strUnit As String, HTMLOnly As Boolean, Optional sColl As Collection) As String
 
   Dim $BillingReport As CReportHTML
-  Dim hForm As CPatReportAll
+  Dim hForm As Object
   Dim xstate As String
   Dim xxx As String
   Dim xgender As String
@@ -107,7 +108,12 @@ Public Function ShowCompleteReport(encid As String, xList As String[], strUnit A
   $BillingReport.UserData.Add("SELECTED PARAMETERS", "PARAM1")
 
   xgender = modPatient.GetPatientSex(encid)
-  hForm = New CPatReportAll([encid])
+  If modBasic.$MedReportSource = "Log" Then
+    hForm = New CLogReportAll([encid])
+  Else
+    hForm = New CPatReportAll([encid])
+  Endif
+  ' hForm = New CPatReportAll([encid])
   If xList.Exist("Course of Treatment") Then
     $BillingReport.Add(hForm.AddCourseOfTreatment())
   Endif
@@ -305,6 +311,12 @@ Public Function ShowCompleteReport(encid As String, xList As String[], strUnit A
     For Each xxx In sColl
       $BillingReport.Add(AddCustomReport(sColl.Key, xxx))
     Next
+  Endif
+
+  If modBasic.$MedReportSource = "Log" Then
+    $patContextColl = hForm.GetFullData()
+  Else
+    $patContextColl = New Collection
   Endif
 
   If HTMLOnly And If HTMLOnly = True Then

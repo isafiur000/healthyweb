@@ -826,7 +826,7 @@ Public Function ShowSpecStockReport($con As Connection, sType As String, dt As D
 
 End
 
-Public Function ShowTransectionReport($con As Connection, sType As String, dt1 As Date, dt2 As Date, compList As String[], sList As String[], sLocaType As String, sLocation As String, ShowNull As Boolean) As String
+Public Function ShowTransectionReport($con As Connection, sType As String, dt1 As Date, dt2 As Date, compList As String[], sList As String[], sLocaType As String, sLocation As String, ShowNull As Boolean, ShowSum As Boolean) As String
 
   Dim $BillingReport As CReportHTML
   Dim asx As New String[0]
@@ -890,12 +890,33 @@ Public Function ShowTransectionReport($con As Connection, sType As String, dt1 A
   Dim recvamt As Float
   Dim adjqty As Float
   Dim adjamt As Float
-
   Dim openqty As Float
+
+  ''summ
+  Dim xbulqty As Float
+  Dim xbulamt As Float
+  Dim xpurqty As Float
+  Dim xpuramt As Float
+  Dim xrtnqty As Float
+  Dim xrtnamt As Float
+  Dim xsalqty As Float
+  Dim xsalamt As Float
+  Dim xdispamt As Float
+  Dim xsentqty As Float
+  Dim xsentamt As Float
+  Dim xrecvqty As Float
+  Dim xrecvamt As Float
+  Dim xadjqty As Float
+  Dim xadjamt As Float
+  Dim xopenqty As Float
+  Dim xopenamt As Float
+  Dim sumvax As Float
+  Dim sumvaxamt As Float
+
   Dim dtx As Date
   Dim RepoStr As String
-
   Dim xgo As Boolean
+  Dim ygo As Boolean
   Dim k As Integer
   Dim sCompLst As String[]
 
@@ -1030,6 +1051,25 @@ Public Function ShowTransectionReport($con As Connection, sType As String, dt1 A
   adj = 0
   i = 0
   For Each xitem In sList
+    xbulqty = 0
+    xbulamt = 0
+    xpurqty = 0
+    xpuramt = 0
+    xrtnqty = 0
+    xrtnamt = 0
+    xsalqty = 0
+    xsalamt = 0
+    xdispamt = 0
+    xsentqty = 0
+    xsentamt = 0
+    xrecvqty = 0
+    xrecvamt = 0
+    xadjqty = 0
+    xadjamt = 0
+    xopenqty = 0
+    xopenamt = 0
+    sumvax = 0
+    sumvaxamt = 0
 
     res = $con.Exec("select CONVERT(fldstockno,CHAR) as col,fldstockid,fldbatch,fldpast from tblentry where fldcategory=&1 and fldstockid=&2" & RepoStr, sType, xitem)
     For Each res
@@ -1212,14 +1252,27 @@ Public Function ShowTransectionReport($con As Connection, sType As String, dt1 A
       xvax = curqty - (purqx - rtnqx + recvqx) + (salqx + bulqx + sentqx + adjqtx)
       openqty = xvax - (purqty - rtnqty + recvqty) + (salqty + bulqty + sentqty + adjqty)
 
-      pur = pur + puramt
-      sale = sale + salamt
-      disp = disp + dispamt
-      rtn = rtn + rtnamt
-      blk = blk + bulamt
-      sent = sent + sentamt
-      recv = recv + recvamt
-      adj = adj + adjamt
+      xpurqty = xpurqty + purqty
+      xsalqty = xsalqty + salqty
+      xrtnqty = xrtnqty + rtnqty
+      xbulqty = xbulqty + bulqty
+      xsentqty = xsentqty + sentqty
+      xrecvqty = xrecvqty + recvqty
+      xadjqty = xadjqty + adjqty
+
+      sumvax = sumvax + xvax
+      sumvaxamt = sumvaxamt + (xvax * xavrg)
+      xopenqty = xopenqty + openqty
+      xopenamt = xopenamt + (openqty * xavrg)
+
+      xpuramt = xpuramt + puramt
+      xsalamt = xsalamt + salamt
+      xdispamt = xdispamt + dispamt
+      xrtnamt = xrtnamt + rtnamt
+      xbulamt = xbulamt + bulamt
+      xsentamt = xsentamt + sentamt
+      xrecvamt = xrecvamt + recvamt
+      xadjamt = xadjamt + adjamt
 
       If ShowNull = True Then
         xgo = True
@@ -1230,7 +1283,7 @@ Public Function ShowTransectionReport($con As Connection, sType As String, dt1 A
           xgo = True
         Endif
       Endif
-      If xgo = True Then
+      If xgo = True And If ShowSum = False Then
         With asx
           .Add(res["col"])
           .Add(res["fldstockid"])
@@ -1262,6 +1315,54 @@ Public Function ShowTransectionReport($con As Connection, sType As String, dt1 A
       Endif
     Next
 
+    pur = pur + xpuramt
+    sale = sale + xsalamt
+    disp = disp + xdispamt
+    rtn = rtn + xrtnamt
+    blk = blk + xbulamt
+    sent = sent + xsentamt
+    recv = recv + xrecvamt
+    adj = adj + xadjamt
+
+    If ShowNull = True Then
+      ygo = True
+    Else
+      If xpurqty = 0 And If xrtnqty = 0 And If xsalqty = 0 And If xbulqty = 0 And If xsentqty = 0 And If xrecvqty = 0 And If xadjqty = 0 And If xopenqty = 0 And If sumvax = 0 Then
+        ygo = False
+      Else
+        ygo = True
+      Endif
+    Endif
+    If ygo = True And If ShowSum = True Then
+      With asx
+        .Add("")
+        .Add(xitem)
+        .Add("")
+        .Add(modReportVar.GetLocaleNumberFormat(xopenqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xopenamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xpurqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xpuramt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xrecvqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xrecvamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xrtnqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xrtnamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xsalqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xsalamt, gb.Currency))
+        If sFormat = "Setting" Then
+          .Add(modReportVar.GetLocaleNumberFormat(xdispamt, gb.Currency))
+        Endif
+        .Add(modReportVar.GetLocaleNumberFormat(xbulqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xbulamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xsentqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xsentamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(xadjqty, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(xadjamt, gb.Currency))
+        .Add(modReportVar.GetLocaleNumberFormat(sumvax, -2))
+        .Add(modReportVar.GetLocaleNumberFormat(sumvaxamt, gb.Currency))
+      End With
+      $BillingReport.Add(asx)
+      asx.Clear()
+    Endif
     ' If MMain.$IsGUIApp = True Then
     '   $ProgressBar1.Value = (i + 1) / sList.Count
     '   Wait

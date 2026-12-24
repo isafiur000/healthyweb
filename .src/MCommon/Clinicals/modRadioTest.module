@@ -399,6 +399,144 @@ Public Function RadioTestInterpretByTestID(labid As Long) As String
 
 End
 
+Public Function GetRadiobTestValueSubColl(id As Variant, fullView As Boolean, Optional encid As String) As Collection
+
+  Dim xcoll As Collection
+  Dim xvar As Variant[]
+  Dim aColl As Collection
+
+  Dim res As Result
+  Dim res1 As Result
+  Dim sql As String
+  Dim xx As Variant
+  Dim xcaption As String
+  Dim xType As String
+
+  If encid Then
+    If MMain.$WebEntry = True Then  ''remoteoptimized
+      sql = "select fldid,fldencounterval,fldtestid,fldreportquali,fldreportquanti,fldtest_type,fldabnormal,fldhospcode from tblpatradiotest where fldrepoid=&1 and fldencounterval=&2"
+    Else
+      sql = "select fldid,fldencounterval,fldtestid,fldreportquali,fldreportquanti,fldtest_type,fldabnormal from tblpatradiotest where fldid=&1 and fldencounterval=&2"
+    Endif
+    res = modDatabase.$myConn.Exec(sql, id, encid)
+  Else
+    If MMain.$WebEntry = True Then  ''remoteoptimized
+      sql = "select fldid,fldencounterval,fldtestid,fldreportquali,fldreportquanti,fldtest_type,fldabnormal,fldhospcode from tblpatradiotest where fldrepoid=&1"
+    Else
+      sql = "select fldid,fldencounterval,fldtestid,fldreportquali,fldreportquanti,fldtest_type,fldabnormal from tblpatradiotest where fldid=&1"
+    Endif
+    res = modDatabase.$myConn.Exec(sql, id)
+  Endif
+  xcoll = New Collection
+
+  If res.Available = True Then
+    xcaption = modFixRadio.GetRadiotestCaption(res["fldtestid"])
+    If modBasic.$SuperUser = False And If xcaption = "$Encryption" Then
+      xcoll.Add("**", "Value")
+    Else
+
+      If res["fldtest_type"] = "Quantitative" Then
+        If modBasic.$QuantiUnitEnable = "Disable" Then
+          xx = CStr(res["fldreportquanti"])
+        Else
+          xx = CStr(res["fldreportquanti"]) & Space(1) & RadioTestUnit(res["fldtestid"], res["fldencounterval"])
+        Endif
+        xcoll.Add(xx, "Value")
+
+      Else
+        If res["fldreportquali"] Then
+          xType = modAllExam.GetVariableOptionType("Radio", res["fldtestid"])
+          If xType = "Clinical Scale" Then
+            If modBasic.$ShowScaleMedFormat = "GroupWise" Then
+              xcoll.Add(JSON.Decode(Trim(res["fldreportquali"])), "Value")
+            Else
+              xx = res["fldreportquanti"]
+              xcoll.Add(res["fldreportquanti"], "Value")
+            Endif
+          Else If xType = "Left and Right" Then
+            xcoll.Add(JSON.Decode(Trim(res["fldreportquali"])), "Value")
+          Else If xType = "Left/Right Components" Then
+            xcoll.Add(JSON.Decode(Trim(res["fldreportquali"])), "Value")
+          Else
+            xcoll.Add(res["fldreportquali"], "Value")
+          Endif
+        Endif
+
+        xvar = New Variant[]
+        If fullView = True Then
+          If MMain.$WebEntry = True Then  ''remoteoptimized
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex,fldhospcode from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3 and fldsave=&4 and fldhospcode=&5" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"], "Hidden", True, res["fldhospcode"])
+            If res1.Available = True Then
+
+              For Each res1
+                aColl = New Collection
+                aColl.Add(res1["fldsubtest"], "Component")
+                If xType = "Left/Right Components" Then
+                  aColl.Add(JSON.Decode(Trim(res1["fldreport"])), "Value")
+                Else
+                  If res1["fldtanswertype"] = "Multiple Selection" Or If res1["fldtanswertype"] = "Single Column" Then
+                    aColl.Add(GetSubRadioTableReportColl(res1["fldtestid"], res1["fldid"], res1["fldindex"], res1["fldhospcode"]), "Value")
+                  Else If res1["fldtanswertype"] = "Text Table" Then
+                    aColl.Add(GetSubRadioTableReportColl(res1["fldtestid"], res1["fldid"], res1["fldindex"], res1["fldhospcode"]), "Value")
+                  Else If res1["fldtanswertype"] = "Dual Columns" Then
+                    aColl.Add(GetSubRadioDualTableColl(res1["fldtestid"], res1["fldid"], res1["fldindex"], res1["fldhospcode"]), "Value")
+                  Else If res1["fldtanswertype"] = "Triple Columns" Then
+                    aColl.Add(GetSubRadioTriTableColl(res1["fldtestid"], res1["fldid"], res1["fldindex"], res1["fldhospcode"]), "Value")
+                  Else
+                    If res1["fldreport"] Then
+                      aColl.Add(res1["fldreport"], "Value")
+                    Endif
+                  Endif
+                Endif
+                xvar.Add(aColl)
+              Next
+            Endif
+
+          Else
+
+            res1 = modDatabase.$myConn.Exec("select fldsubtest,fldreport,fldid,fldtestid,fldtanswertype,fldindex from tblpatradiosubtest where fldtestid=&1 and fldencounterval=&2 and fldtanswertype<>&3 and fldsave=&4" & modRadioSub.GetRadioRepoOrder("SubTest"), res["fldid"], res["fldencounterval"], "Hidden", True)
+            If res1.Available = True Then
+              For Each res1
+                aColl = New Collection
+                aColl.Add(res1["fldsubtest"], "Component")
+                If xType = "Left/Right Components" Then
+                  aColl.Add(JSON.Decode(Trim(res1["fldreport"])), "Value")
+                Else
+                  If res1["fldtanswertype"] = "Multiple Selection" Or If res1["fldtanswertype"] = "Single Column" Then
+                    aColl.Add(GetSubRadioTableReportColl(res1["fldtestid"], res1["fldid"], res1["fldindex"]), "Value")
+                  Else If res1["fldtanswertype"] = "Text Table" Then
+                    aColl.Add(GetSubRadioTableReportColl(res1["fldtestid"], res1["fldid"], res1["fldindex"]), "Value")
+                  Else If res1["fldtanswertype"] = "Dual Columns" Then
+                    aColl.Add(GetSubRadioDualTableColl(res1["fldtestid"], res1["fldid"], res1["fldindex"]), "Value")
+                  Else If res1["fldtanswertype"] = "Triple Columns" Then
+                    aColl.Add(GetSubRadioTriTableColl(res1["fldtestid"], res1["fldid"], res1["fldindex"]), "Value")
+                  Else
+                    If res1["fldreport"] Then
+                      aColl.Add(res1["fldreport"], "Value")
+                    Endif
+                  Endif
+                Endif
+                xvar.Add(aColl)
+              Next
+
+            Endif
+
+          Endif
+        Endif
+
+        If xvar.Count Then
+          xcoll.Add(xvar, "Description")
+        Endif
+
+      Endif  ''Quali/Quanti
+    Endif  ''Encryption
+
+  Endif
+
+  Return xcoll
+
+End
+
 Public Function GetRadiobTestValueSubString(id As Variant, fullView As Boolean, Optional encid As String) As Variant
 
   Dim res As Result
@@ -807,6 +945,66 @@ Public Function GetRadioSubTestQuali(encid As String, sExamName As String, pttes
 
 End
 
+'''----------- subtable --------------
+Public Function GetSubRadioTableReportColl(testid As Long, subtestid As Long, sIndex As String, Optional sHospCode As String) As Variant[]
+
+  Dim res As Result
+  Dim xstr As String[]
+
+  Dim xval As Variant[]
+  Dim xcoll As Collection
+
+  If sHospCode Then
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3,fldcolm4 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL) and fldhospcode=&5", testid, subtestid, sIndex, False, sHospCode)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3,fldcolm4 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL) and fldhospcode=&4", testid, subtestid, False, sHospCode)
+    Endif
+  Else
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3,fldcolm4 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL)", testid, subtestid, sIndex, False)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3,fldcolm4 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL)", testid, subtestid, False)
+    Endif
+  Endif
+
+  xval = New Variant[]
+  If res.Available Then
+    For Each res
+
+      If res["fldvalue"] And If res["fldvalue"] = "Cancelled" Then
+      Else
+        xcoll = New Collection
+        xcoll.Add(res["fldvariable"], "Variable")
+        If res["fldvalue"] Then
+          xstr = New String[]
+          If res["fldcolm2"] Then
+            xstr.Add(res["fldcolm2"])
+          Endif
+          If res["fldcolm3"] Then
+            xstr.Add(res["fldcolm3"])
+          Endif
+          If res["fldcolm4"] Then
+            xstr.Add(res["fldcolm4"])
+          Endif
+          If xstr.Count Then
+            xcoll.Add(res["fldvalue"] & Space(1) & " [" & xstr.Join(";") & "]", "Value")
+          Else
+            xcoll.Add(res["fldvalue"], "Value")
+          Endif
+        Else
+          xcoll.Add("", "Value")
+        Endif
+        xval.Add(xcoll)
+      Endif
+
+    Next
+  Endif
+
+  Return xval
+
+End
+
 Public Function GetSubRadioTableReportString(testid As Long, subtestid As Long, sTable As Boolean, sIndex As String, Optional sHospCode As String) As String
 
   Dim res As Result
@@ -931,6 +1129,80 @@ Private Function GetRadioColumnTableHeaders(testid As Long, subtestid As Long, s
 
 End
 
+''----------------- Tri table ---------------------
+Public Function GetSubRadioTriTableColl(testid As Long, subtestid As Long, sIndex As String, Optional sHospCode As String) As Variant[]
+
+  Dim xcoll As Collection
+  Dim xVar As Variant[]
+
+  Dim aCols As String[]
+  Dim res As Result
+  Dim aa As String
+  Dim bb As String
+  Dim cc As String
+
+  If sHospCode Then
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL) and fldhospcode=&5", testid, subtestid, sIndex, False, sHospCode)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL) and fldhospcode=&4", testid, subtestid, False, sHospCode)
+    Endif
+  Else
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL)", testid, subtestid, sIndex, False)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2,fldcolm3 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL)", testid, subtestid, False)
+    Endif
+  Endif
+
+  xVar = New Variant[]
+  If res.Available Then
+    If sHospCode Then
+      aCols = GetRadioColumnTableHeaders(testid, subtestid, sIndex, sHospCode)
+    Else
+      aCols = GetRadioColumnTableHeaders(testid, subtestid, sIndex)
+    Endif
+
+    For Each res
+      If res["fldvalue"] And If res["fldvalue"] = "Cancelled" Then
+      Else
+        If res["fldvalue"] Then
+          aa = res["fldvalue"]
+        Else
+          aa = ""
+        Endif
+        If res["fldcolm2"] Then
+          bb = res["fldcolm2"]
+        Else
+          bb = ""
+        Endif
+        If res["fldcolm3"] Then
+          cc = res["fldcolm3"]
+        Else
+          cc = ""
+        Endif
+        xcoll = New Collection
+        If aCols And If aCols.Count >= 3 Then
+          xcoll.Add(res["fldvariable"], "Variable")
+          xcoll.Add(aa, aCols[0])
+          xcoll.Add(bb, aCols[1])
+          xcoll.Add(cc, aCols[2])
+        Else
+          xcoll.Add(res["fldvariable"], "Variable")
+          xcoll.Add(aa, "COLUMN-I")
+          xcoll.Add(bb, "COLUMN-II")
+          xcoll.Add(cc, "COLUMN-III")
+        Endif
+        xVar.Add(xcoll)
+      Endif
+    Next
+
+  Endif
+
+  Return xVar
+
+End
+
 Public Function GetSubRadioTriTableString(testid As Long, subtestid As Long, sTable As Boolean, sIndex As String, Optional sHospCode As String) As String
 
   Dim aCols As String[]
@@ -1036,6 +1308,72 @@ Public Function GetSubRadioTriTableString(testid As Long, subtestid As Long, sTa
     xx = ""
   Endif
   Return xx
+
+End
+
+''------------ Dual Table -----------------
+Public Function GetSubRadioDualTableColl(testid As Long, subtestid As Long, sIndex As String, Optional sHospCode As String) As Variant[]
+
+  Dim aCols As String[]
+  Dim res As Result
+  Dim aa As String
+  Dim bb As String
+
+  Dim xcoll As Collection
+  Dim xVar As Variant[]
+
+  If sHospCode Then
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL) and fldhospcode=&5", testid, subtestid, sIndex, False, sHospCode)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL) and fldhospcode=&4", testid, subtestid, False, sHospCode)
+    Endif
+  Else
+    If sIndex Then
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and fldindex=&3 and (fldhide=&4 or fldhide IS NULL)", testid, subtestid, sIndex, False)
+    Else
+      res = modDatabase.$myConn.Exec("select fldvariable,fldvalue,fldcolm2 from tblpatradiosubtable where fldexamid=&1 and fldsubexamid=&2 and (fldhide=&3 or fldhide IS NULL)", testid, subtestid, False)
+    Endif
+  Endif
+
+  xVar = New Variant[]
+  If res.Available Then
+    If sHospCode Then
+      aCols = GetRadioColumnTableHeaders(testid, subtestid, sIndex, sHospCode)
+    Else
+      aCols = GetRadioColumnTableHeaders(testid, subtestid, sIndex)
+    Endif
+
+    For Each res
+      If res["fldvalue"] And If res["fldvalue"] = "Cancelled" Then
+      Else
+        If res["fldvalue"] Then
+          aa = res["fldvalue"]
+        Else
+          aa = ""
+        Endif
+        If res["fldcolm2"] Then
+          bb = res["fldcolm2"]
+        Else
+          bb = ""
+        Endif
+        xcoll = New Collection
+        If aCols And If aCols.Count >= 2 Then
+          xcoll.Add(res["fldvariable"], "Variable")
+          xcoll.Add(aa, aCols[0])
+          xcoll.Add(bb, aCols[1])
+        Else
+          xcoll.Add(res["fldvariable"], "Variable")
+          xcoll.Add(aa, "LEFT")
+          xcoll.Add(bb, "RIGHT")
+        Endif
+        xVar.Add(xcoll)
+      Endif
+    Next
+
+  Endif
+
+  Return xVar
 
 End
 

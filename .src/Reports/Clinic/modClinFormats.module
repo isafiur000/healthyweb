@@ -130,6 +130,59 @@ Public Function GetConsultCollToTable(sFull As Collection) As String
 
 End
 
+Private Function ConvertExamMidCollToTable(sColl As Collection) As String
+
+  Dim xx As String
+  Dim xVar As Variant[]
+  Dim xtable As String
+  Dim Row As Integer
+
+  Dim xshort As String
+  Dim sVar As Variant[]
+  Dim xRow As Integer
+
+  xx = sColl["Value"]
+  xVar = sColl["Description"]
+  If xVar And If xVar.Count Then
+    xtable = modRepoTemplete.HTMLTableSyntax()
+    For Row = 0 To xVar.Count - 1
+      xtable = xtable & "<tr>" & gb.NewLine
+      xtable = xtable & "<td>" & xVar[Row]["Component"] & "</td>" & gb.NewLine
+
+      Select TypeOf(xVar[Row]["Value"])
+        Case gb.String, gb.Float, gb.Long, gb.Integer
+          xtable = xtable & "<td>" & xVar[Row]["Value"] & "</td>" & gb.NewLine
+        Case Else
+          sVar = xVar[Row]["Value"]
+
+          If sVar And If sVar.Count Then
+            xshort = modRepoTemplete.HTMLTableSyntax()
+            For xRow = 0 To sVar.Count - 1
+              If sVar[xRow]["Value"] Then
+                xshort = xshort & "<tr>" & gb.NewLine
+                xshort = xshort & "<td>" & sVar[xRow]["Variable"] & "</td>" & gb.NewLine
+                xshort = xshort & "<td>" & sVar[xRow]["Value"] & "</td>" & gb.NewLine
+                xshort = xshort & "</tr>" & gb.NewLine
+              Endif
+            Next
+            xshort = xshort & "</table>" & gb.NewLine
+          Else
+            xshort = ""
+          Endif
+
+          xtable = xtable & "<td>" & xshort & "</td>" & gb.NewLine
+      End Select
+      xtable = xtable & "</tr>" & gb.NewLine
+    Next
+    xtable = xtable & "</table>" & gb.NewLine
+
+    xx = xx & xtable
+  Endif
+
+  Return xx
+
+End
+
 Public Function GetExamCollToTable(sFull As Collection, xSpecimen As Boolean) As String
 
   Dim xcomp As String
@@ -150,9 +203,6 @@ Public Function GetExamCollToTable(sFull As Collection, xSpecimen As Boolean) As
         xx = xx & "<caption><small>" & xcomp & "</small></caption>"
         xx = xx & "<tr>" & gb.NewLine
         xx = xx & "<td class='reportmid_table_h'>" & "Variable" & "</td>" & gb.NewLine
-        If xSpecimen = True Then
-          xx = xx & "<td class='reportmid_table_h'>" & "Specimen" & "</td>" & gb.NewLine
-        Endif
         xx = xx & "<td class='reportmid_table_h'>" & "Observation" & "</td>" & gb.NewLine
         Select modBasic.$SHowDayDiagnosticReport
           Case "Date"
@@ -166,21 +216,46 @@ Public Function GetExamCollToTable(sFull As Collection, xSpecimen As Boolean) As
 
         xvar = aColl[xcomp]
         For Each xcoll In xvar
-          xx = xx & "<tr>" & gb.NewLine
-          xx = xx & "<td>" & xcoll["Variable"] & "</td>" & gb.NewLine
-          If xSpecimen = True Then
-            xx = xx & "<td>" & xcoll["Specimen"] & "</td>" & gb.NewLine
-          Endif
-          xx = xx & "<td>" & xcoll["Observation"] & "</td>" & gb.NewLine
-          Select modBasic.$SHowDayDiagnosticReport
-            Case "Date"
-              xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "</td>" & gb.NewLine
-            Case "User"
-              xx = xx & "<td>" & xcoll["User"] & "</td>" & gb.NewLine
-            Case "Date+User"
-              xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "<br>" & xcoll["User"] & "</td>" & gb.NewLine
+          Select TypeOf(xcoll["Observation"])
+            Case gb.String, gb.Float, gb.Long, gb.Integer
+              If xcoll["Observation"] Then
+                xx = xx & "<tr>" & gb.NewLine
+                If xSpecimen = True Then
+                  xx = xx & "<td>" & xcoll["Variable"] & "<br><small>" & xcoll["Specimen"] & "</small></td>" & gb.NewLine
+                Else
+                  xx = xx & "<td>" & xcoll["Variable"] & "</td>" & gb.NewLine
+                Endif
+                xx = xx & "<td>" & xcoll["Observation"] & "</td>" & gb.NewLine
+                Select modBasic.$SHowDayDiagnosticReport
+                  Case "Date"
+                    xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "</td>" & gb.NewLine
+                  Case "User"
+                    xx = xx & "<td>" & xcoll["User"] & "</td>" & gb.NewLine
+                  Case "Date+User"
+                    xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "<br>" & xcoll["User"] & "</td>" & gb.NewLine
+                End Select
+                xx = xx & "</tr>" & gb.NewLine
+              Endif
+
+            Case Else
+              xx = xx & "<tr>" & gb.NewLine
+              If xSpecimen = True Then
+                xx = xx & "<td>" & xcoll["Variable"] & "<br><small>" & xcoll["Specimen"] & "</small></td>" & gb.NewLine
+              Else
+                xx = xx & "<td>" & xcoll["Variable"] & "</td>" & gb.NewLine
+              Endif
+              xx = xx & "<td>" & ConvertExamMidCollToTable(xcoll["Observation"]) & "</td>" & gb.NewLine
+              Select modBasic.$SHowDayDiagnosticReport
+                Case "Date"
+                  xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "</td>" & gb.NewLine
+                Case "User"
+                  xx = xx & "<td>" & xcoll["User"] & "</td>" & gb.NewLine
+                Case "Date+User"
+                  xx = xx & "<td>" & modReportVar.GetDateTimeReport(xcoll["Date"], gb.MediumTime) & "<br>" & xcoll["User"] & "</td>" & gb.NewLine
+              End Select
+              xx = xx & "</tr>" & gb.NewLine
+
           End Select
-          xx = xx & "</tr>" & gb.NewLine
         Next
         xx = xx & "</table>" & gb.NewLine & "<br>"
       Next
@@ -371,6 +446,31 @@ Public Function GetAdmitNotesCollToTable(sFull As Collection) As String
       Endif
     Next
   Endif
+
+  Return xx
+
+End
+
+Public Function GetMedicineVarToTable(sVar As Variant[]) As String
+
+  Dim xcoll As Collection
+  Dim xx As String
+
+  xx = xx & modRepoTemplete.HTMLTableSyntax()
+  xx = xx & "<tr>" & gb.NewLine
+  xx = xx & "<td class='reportmid_table_h'>" & "Medicine" & "</td>" & gb.NewLine
+  xx = xx & "<td class='reportmid_table_h'>" & "Regimen" & "</td>" & gb.NewLine
+  xx = xx & "<td class='reportmid_table_h'>" & "Count" & "</td>" & gb.NewLine
+  xx = xx & "</tr>" & gb.NewLine
+
+  For Each xcoll In sVar
+    xx = xx & "<tr>" & gb.NewLine
+    xx = xx & "<td>" & xcoll["Medicine"] & "</td>" & gb.NewLine
+    xx = xx & "<td>" & xcoll["Regimen"] & "</td>" & gb.NewLine
+    xx = xx & "<td>" & xcoll["Count"] & "</td>" & gb.NewLine
+    xx = xx & "<tr>" & gb.NewLine
+  Next
+  xx = xx & "</table>" & gb.NewLine & "<br>"
 
   Return xx
 
