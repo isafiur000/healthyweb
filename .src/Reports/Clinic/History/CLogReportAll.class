@@ -5,6 +5,8 @@ Private $encid As String
 Private $status As String
 
 Private $RegDateColl As Collection
+Private $input As String = "CPatReportAll"
+Private $currDataFull As Collection
 
 Public Sub _new(encList As String[])
 
@@ -13,6 +15,7 @@ Public Sub _new(encList As String[])
   $encid = $encList[0]
   $status = modPatient.CurrentAdmissionStatus($encid)
   GetRegistDates()
+  $currDataFull = New Collection
 
 End
 
@@ -27,6 +30,38 @@ Private Sub GetRegistDates()
 
 End
 
+Public Function GetFullData() As Collection
+
+  Dim sColl As Collection
+
+  sColl = New Collection
+  sColl.Add($currDataFull, $encid)
+
+  Return sColl
+
+End
+
+''-------------------- default encid -------------------
+Private Sub AddPatReportBlock(sChapter As String, sColl As Collection)
+
+  Select $status
+    Case "Recorded", "Registered", "Admitted"
+    Case Else
+      modClinLogSub.AddClinBlockReport($encid, $input, sChapter, "", sColl, "")
+  End Select
+
+End
+
+Private Sub AddPatReportListBlock(sChapter As String, sList As String[])
+
+  Select $status
+    Case "Recorded", "Registered", "Admitted"
+    Case Else
+      modClinLogSub.AddClinBlockListReport($encid, $input, sChapter, "", sList, "")
+  End Select
+
+End
+
 Private Sub AddPatReportColl(sChapter As String, sObservation As String)
 
   Select $status
@@ -37,12 +72,26 @@ Private Sub AddPatReportColl(sChapter As String, sObservation As String)
 
 End
 
+''---------------------- variable encid ------------------------------
+Private Sub AddPatReportBlockEnc(xencid As String, sChapter As String, sColl As Collection)
+
+  modClinLogSub.AddClinBlockReport(xencid, $input, sChapter, "", sColl, "")
+
+End
+
+Private Sub AddPatReportListBlockEnc(xencid As String, sChapter As String, sList As String[])
+
+  modClinLogSub.AddClinBlockListReport(xencid, $input, sChapter, "", sList, "")
+
+End
+
 Private Sub AddPatReportCollEnc(xencid As String, sChapter As String, sObservation As String)
 
   modPatReportAll.$patReportColl.Add(sObservation, xencid & "|" & sChapter)
 
 End
 
+''--------------------- Report components ------------------------
 Private Function AddCustomReport(stChapter As String, stObservation As String) As String[]
 
   Dim asx As New String[0]
@@ -155,6 +204,7 @@ End
 Public Function AddChiefComplaints(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -166,12 +216,16 @@ Public Function AddChiefComplaints(Optional sTitle As String) As String[]
     stChapter = "Chief Complaints"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetPatientAllComplaintsReport($encid)
-    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientAllComplaintsReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -182,6 +236,7 @@ End
 Public Function AddPatDemographics(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -193,12 +248,16 @@ Public Function AddPatDemographics(Optional sTitle As String) As String[]
     stChapter = "Demographics"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllDemographicReport($encid)
-    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllDemographicReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -209,6 +268,7 @@ End
 Public Function AddCauseofAdmission(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -220,12 +280,16 @@ Public Function AddCauseofAdmission(Optional sTitle As String) As String[]
     stChapter = "Cause of Admission"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetLastHistoryReport($encid, "Cause of Admission")
-    stObservation = modClinFormats.GetSingleTextCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetLastHistoryReport($encid, "Cause of Admission")
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetSingleTextCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -236,6 +300,7 @@ End
 Public Function AddHistoryAllTypes(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -247,12 +312,16 @@ Public Function AddHistoryAllTypes(Optional sTitle As String) As String[]
     stChapter = "History"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetPatientHistoryAllTypes($encid)
-    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientHistoryAllTypes($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -263,6 +332,7 @@ End
 Public Function AddConsultationAll(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -274,12 +344,16 @@ Public Function AddConsultationAll(Optional sTitle As String) As String[]
     stChapter = "Consultations"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetPatientCOnsultDetail($encid)
-    stObservation = modClinFormats.GetConsultCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientCOnsultDetail($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetConsultCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -290,6 +364,7 @@ End
 Public Function AddProvisionalDiagnosis(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -301,12 +376,16 @@ Public Function AddProvisionalDiagnosis(Optional sTitle As String) As String[]
     stChapter = "Provisional Diagnosis"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
     sList = modPatient.PatientFindingList($encid, "Provisional Diagnosis")
-    stObservation = modString.GetHTMLListFormat(sList)
-    AddPatReportColl(stChapter, stObservation)
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -317,6 +396,7 @@ End
 Public Function AddFinalDiagnosis(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -328,12 +408,16 @@ Public Function AddFinalDiagnosis(Optional sTitle As String) As String[]
     stChapter = "Final Diagnosis"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
     sList = modPatient.PatientFindingList($encid, "Final Diagnosis")
-    stObservation = modString.GetHTMLListFormat(sList)
-    AddPatReportColl(stChapter, stObservation)
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -344,6 +428,7 @@ End
 Public Function AddDrugAllergy(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -355,12 +440,16 @@ Public Function AddDrugAllergy(Optional sTitle As String) As String[]
     stChapter = "Drug Allergy"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
     sList = modPatient.PatientFindingList($encid, "Allergic Drugs")
-    stObservation = modString.GetHTMLListFormat(sList)
-    AddPatReportColl(stChapter, stObservation)
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -370,6 +459,8 @@ End
 
 Public Function AddTreatmentAdvised(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -381,11 +472,16 @@ Public Function AddTreatmentAdvised(Optional sTitle As String) As String[]
     stChapter = "Treatment Advised"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modClinicReport.GetRequestMedString($encid, "Medicines", True)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllRequestMedReport($encid, "Medicines")
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -395,6 +491,8 @@ End
 
 Public Function AddUnavailableMeds(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -406,11 +504,16 @@ Public Function AddUnavailableMeds(Optional sTitle As String) As String[]
     stChapter = "Unavailable Medicines"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modClinicReport.NonAvailableMedString($encid, "Medicines", True)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetNonAvailMedReport($encid, "Medicines")
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -421,6 +524,7 @@ End
 Public Function AddOutpatientAdvice(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -432,12 +536,16 @@ Public Function AddOutpatientAdvice(Optional sTitle As String) As String[]
     stChapter = "Outpatient Advice"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllOPDNoteReport($encid)
-    stObservation = modClinFormats.GetOPDNotesCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllOPDNoteReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetSingleNotesCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -447,6 +555,8 @@ End
 
 Public Function AddOrderForNewVisit(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -458,11 +568,16 @@ Public Function AddOrderForNewVisit(Optional sTitle As String) As String[]
     stChapter = "Orders for New Visit"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
-    stObservation = modPatReports.GetPastBillingOrders($encid)
-    AddPatReportColl(stChapter, stObservation)
+    sList = modPatReports.GetPastBillingOrders($encid)
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -472,6 +587,8 @@ End
 
 Public Function AddPlannedProcedures(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -483,11 +600,16 @@ Public Function AddPlannedProcedures(Optional sTitle As String) As String[]
     stChapter = "Planned Procedures"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatReports.GetPatProcedureList($encid, "Procedures", "Planned"))
-    AddPatReportColl(stChapter, stObservation)
+    sList = modPatReports.GetPatProcedureList($encid, "Procedures", "Planned")
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -498,6 +620,7 @@ End
 Public Function AddInvestigationAdvised(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -509,12 +632,16 @@ Public Function AddInvestigationAdvised(Optional sTitle As String) As String[]
     stChapter = "Investigation Advised"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
     sList = modPatReports.OPDOrderLabRequest($encid)
-    stObservation = modString.GetHTMLListFormat(sList)
-    AddPatReportColl(stChapter, stObservation)
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -526,6 +653,7 @@ End
 Public Function AddExaminationsAll(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -537,12 +665,16 @@ Public Function AddExaminationsAll(Optional sTitle As String) As String[]
     stChapter = "Clinical Findings"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllExaminationByEnc($encid)
-    stObservation = modClinFormats.GetExamCollToTable(sColl, False)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllExaminationByEnc($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetExamCollToTable(sColl, False)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -554,6 +686,7 @@ End
 Public Function AddStructuredExamAll(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -565,12 +698,16 @@ Public Function AddStructuredExamAll(Optional sTitle As String) As String[]
     stChapter = "Structured Finding"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllRecommendedExamReport($encid)
-    stObservation = modClinFormats.GetStructExamCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllRecommendedExamReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetStructExamCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -607,6 +744,8 @@ End
 
 Public Function AddMinorProcedures(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -618,11 +757,16 @@ Public Function AddMinorProcedures(Optional sTitle As String) As String[]
     stChapter = "Minor Procedures"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sList = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatReports.GetPatProcedureList($encid, "Minor Procedures", "Done"))
-    AddPatReportColl(stChapter, stObservation)
+    sList = modPatReports.GetPatProcedureList($encid, "Minor Procedures", "Done")
+    AddPatReportListBlock(stChapter, sList)
+  Endif
+  stObservation = modString.GetHTMLListFormat(sList)
+  If sList.Count Then
+    $currDataFull.Add(sList, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -632,6 +776,8 @@ End
 
 Public Function AddEquipmentsUsed(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -643,11 +789,16 @@ Public Function AddEquipmentsUsed(Optional sTitle As String) As String[]
     stChapter = "Equipments Used"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEquipmentUse($encid))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientAllEquipReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetTimingCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -657,6 +808,8 @@ End
 
 Public Function AddEventProfile(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -668,11 +821,16 @@ Public Function AddEventProfile(Optional sTitle As String) As String[]
     stChapter = "Event Timings"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEventProfile($encid, "Events"))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientAllEventReport($encid, "Events")
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetTimingCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -682,6 +840,8 @@ End
 
 Public Function AddDevicesUsed(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -693,11 +853,16 @@ Public Function AddDevicesUsed(Optional sTitle As String) As String[]
     stChapter = "Devices Used"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEventProfile($encid, "Devices"))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetPatientAllEventReport($encid, "Devices")
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetTimingCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -809,6 +974,7 @@ End
 Public Function AddInpatientNotes(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -820,12 +986,16 @@ Public Function AddInpatientNotes(Optional sTitle As String) As String[]
     stChapter = "Inpatient Notes"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllAdmitNoteReport($encid)
-    stObservation = modClinFormats.GetAdmitNotesCollToTable(sColl)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllAdmitNoteReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetAdmitNotesCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -835,6 +1005,8 @@ End
 
 Public Function AddTherapeuticPlanning(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -846,11 +1018,16 @@ Public Function AddTherapeuticPlanning(Optional sTitle As String) As String[]
     stChapter = "Medical Planning"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatReports.GetPatientPlanningReport($encid))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllPatPlanningReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetSOAPlanCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -885,6 +1062,8 @@ End
 
 Public Function AddDischargeNotes(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -896,11 +1075,16 @@ Public Function AddDischargeNotes(Optional sTitle As String) As String[]
     stChapter = "Discharge Notes"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatReports.GetPatientNotesAllTypes($encid, "Discharge Notes"))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllDischargeNoteReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetSingleNotesCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -910,6 +1094,8 @@ End
 
 Public Function AddDeliveryProfile(Optional sTitle As String) As String[]
 
+  Dim xout As String
+  Dim sColl As Collection
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -921,11 +1107,16 @@ Public Function AddDeliveryProfile(Optional sTitle As String) As String[]
     stChapter = "Delivery Profile"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modString.GetHTMLListFormat(modPatReports.DeliveryReportbyMother($encid))
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllDeliveryReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetDeliveryCollToTable(sColl)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -935,6 +1126,8 @@ End
 
 Public Function AddDischargeMedication(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -946,11 +1139,16 @@ Public Function AddDischargeMedication(Optional sTitle As String) As String[]
     stChapter = "Discharge Medication"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    stObservation = modClinicReport.DischargeMedString($encid)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetDischargeMedReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -959,34 +1157,10 @@ Public Function AddDischargeMedication(Optional sTitle As String) As String[]
 End
 
 ''----------
-Public Function AddLaboratoryTests(strUnit As String, Optional sTitle As String) As String[]
-
-  Dim asx As New String[0]
-
-  Dim stChapter As String
-  Dim stObservation As String
-
-  If sTitle Then
-    stChapter = sTitle
-  Else
-    stChapter = "Laboratory Tests"
-  Endif
-
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
-  Else
-    stObservation = modPatReports.GetlaboratoryHTMLProfile($encid, modLabTest.PaientAllTestNameArray($encid), strUnit)
-    AddPatReportColl(stChapter, stObservation)
-  Endif
-
-  asx = AddCustomReport(stChapter, stObservation)
-  Return asx
-
-End
-
 Public Function AddCompleteLaboratory(strUnit As String, Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -998,37 +1172,16 @@ Public Function AddCompleteLaboratory(strUnit As String, Optional sTitle As Stri
     stChapter = "Laboratory Reports"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllLabTestReport($encid, strUnit)
-    stObservation = modClinFormats.GetExamCollToTable(sColl, True)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllLabTestReport($encid, strUnit)
+    AddPatReportBlock(stChapter, sColl)
   Endif
-
-  asx = AddCustomReport(stChapter, stObservation)
-  Return asx
-
-End
-
-Public Function AddRadioFindings(Optional sTitle As String) As String[]
-
-  Dim asx As New String[0]
-
-  Dim stChapter As String
-  Dim stObservation As String
-
-  If sTitle Then
-    stChapter = sTitle
-  Else
-    stChapter = "Radiological Findings"
-  Endif
-
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
-  Else
-    stObservation = modPatReports.GetRadiologyHTMLProfile($encid, modRadioTest.PaientAllRadioNameArray($encid))
-    AddPatReportColl(stChapter, stObservation)
+  stObservation = modClinFormats.GetExamCollToTable(sColl, True)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -1039,6 +1192,7 @@ End
 Public Function AddCompleteRadiology(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
 
   Dim stChapter As String
@@ -1050,12 +1204,16 @@ Public Function AddCompleteRadiology(Optional sTitle As String) As String[]
     stChapter = "Radiological Reports"
   Endif
 
-  If modPatReportAll.$patReportColl.Exist($encid & "|" & stChapter) Then
-    stObservation = modPatReportAll.$patReportColl[$encid & "|" & stChapter]
+  xout = modClinLogSub.GetClinBlockData($encid, $input, stChapter)
+  If xout Then
+    sColl = JSON.Decode(xout)
   Else
-    sColl = modClinicReport.GetAllRadioTestReport($encid)
-    stObservation = modClinFormats.GetExamCollToTable(sColl, False)
-    AddPatReportColl(stChapter, stObservation)
+    sColl = modClinicReportAll.GetAllRadioTestReport($encid)
+    AddPatReportBlock(stChapter, sColl)
+  Endif
+  stObservation = modClinFormats.GetExamCollToTable(sColl, False)
+  If sColl.Count Then
+    $currDataFull.Add(sColl, stChapter)
   Endif
 
   asx = AddCustomReport(stChapter, stObservation)
@@ -1250,6 +1408,7 @@ End
 Public Function MultiAddChiefComplaints(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1264,13 +1423,15 @@ Public Function MultiAddChiefComplaints(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetPatientAllComplaintsReport(encid)
-      stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientAllComplaintsReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1282,6 +1443,7 @@ End
 Public Function MultiAddPatDemographics(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1296,13 +1458,15 @@ Public Function MultiAddPatDemographics(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllDemographicReport(encid)
-      stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllDemographicReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1314,6 +1478,7 @@ End
 Public Function MultiAddCauseofAdmission(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1328,13 +1493,15 @@ Public Function MultiAddCauseofAdmission(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetLastHistoryReport(encid, "Cause of Admission")
-      stObservation = modClinFormats.GetSingleTextCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetLastHistoryReport(encid, "Cause of Admission")
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetSingleTextCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1346,6 +1513,7 @@ End
 Public Function MultiAddHistoryAllTypes(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1360,13 +1528,15 @@ Public Function MultiAddHistoryAllTypes(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetPatientHistoryAllTypes(encid)
-      stObservation = modClinFormats.GetHistoryCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientHistoryAllTypes(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetHistoryCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1378,6 +1548,7 @@ End
 Public Function MultiAddConsultationAll(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1392,13 +1563,15 @@ Public Function MultiAddConsultationAll(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetPatientCOnsultDetail(encid)
-      stObservation = modClinFormats.GetConsultCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientCOnsultDetail(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetConsultCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1410,6 +1583,7 @@ End
 Public Function MultiAddProvisionalDiagnosis(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1424,13 +1598,15 @@ Public Function MultiAddProvisionalDiagnosis(Optional sTitle As String) As Strin
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
       sList = modPatient.PatientFindingList(encid, "Provisional Diagnosis")
-      stObservation = modString.GetHTMLListFormat(sList)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1442,6 +1618,7 @@ End
 Public Function MultiAddFinalDiagnosis(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1456,13 +1633,15 @@ Public Function MultiAddFinalDiagnosis(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
       sList = modPatient.PatientFindingList(encid, "Final Diagnosis")
-      stObservation = modString.GetHTMLListFormat(sList)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1474,6 +1653,7 @@ End
 Public Function MultiAddDrugAllergy(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1488,13 +1668,15 @@ Public Function MultiAddDrugAllergy(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
       sList = modPatient.PatientFindingList(encid, "Allergic Drugs")
-      stObservation = modString.GetHTMLListFormat(sList)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1505,6 +1687,7 @@ End
 
 Public Function MultiAddTreatmentAdvised(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1522,7 +1705,8 @@ Public Function MultiAddTreatmentAdvised(Optional sTitle As String) As String[]
     If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
       stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
     Else
-      stObservation = modClinicReport.GetRequestMedString(encid, "Medicines", True)
+      sColl = modClinicReportAll.GetAllRequestMedReport(encid, "Medicines")
+      stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
       AddPatReportCollEnc(encid, stChapter, stObservation)
     Endif
     observList.Add(encid & "|" & stObservation)
@@ -1535,6 +1719,7 @@ End
 
 Public Function MultiAddUnavailableMeds(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1552,7 +1737,8 @@ Public Function MultiAddUnavailableMeds(Optional sTitle As String) As String[]
     If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
       stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
     Else
-      stObservation = modClinicReport.NonAvailableMedString(encid, "Medicines", True)
+      sColl = modClinicReportAll.GetNonAvailMedReport(encid, "Medicines")
+      stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
       AddPatReportCollEnc(encid, stChapter, stObservation)
     Endif
     observList.Add(encid & "|" & stObservation)
@@ -1566,6 +1752,7 @@ End
 Public Function MultiAddOutpatientAdvice(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1580,13 +1767,15 @@ Public Function MultiAddOutpatientAdvice(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllOPDNoteReport(encid)
-      stObservation = modClinFormats.GetOPDNotesCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllOPDNoteReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetSingleNotesCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1597,6 +1786,8 @@ End
 
 Public Function MultiAddOrderForNewVisit(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1611,12 +1802,15 @@ Public Function MultiAddOrderForNewVisit(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
-      stObservation = modPatReports.GetPastBillingOrders(encid)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sList = modPatReports.GetPastBillingOrders(encid)
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1627,6 +1821,8 @@ End
 
 Public Function MultiAddPlannedProcedures(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1641,12 +1837,15 @@ Public Function MultiAddPlannedProcedures(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatReports.GetPatProcedureList(encid, "Procedures", "Planned"))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sList = modPatReports.GetPatProcedureList(encid, "Procedures", "Planned")
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1658,6 +1857,7 @@ End
 Public Function MultiAddInvestigationAdvised(Optional sTitle As String) As String[]
 
   Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1672,13 +1872,15 @@ Public Function MultiAddInvestigationAdvised(Optional sTitle As String) As Strin
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
       sList = modPatReports.OPDOrderLabRequest(encid)
-      stObservation = modString.GetHTMLListFormat(sList)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1691,6 +1893,7 @@ End
 Public Function MultiAddExaminationsAll(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim encid As String
   Dim asx As New String[0]
 
@@ -1706,13 +1909,15 @@ Public Function MultiAddExaminationsAll(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllExaminationByEnc($encid)
-      stObservation = modClinFormats.GetExamCollToTable(sColl, False)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllExaminationByEnc($encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetExamCollToTable(sColl, False)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1807,6 +2012,8 @@ End
 
 Public Function MultiAddMinorProcedures(Optional sTitle As String) As String[]
 
+  Dim sList As String[]
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1821,12 +2028,15 @@ Public Function MultiAddMinorProcedures(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sList = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatReports.GetPatProcedureList(encid, "Minor Procedures", "Done"))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sList = modPatReports.GetPatProcedureList(encid, "Minor Procedures", "Done")
+      AddPatReportListBlockEnc(encid, stChapter, sList)
     Endif
+    stObservation = modString.GetHTMLListFormat(sList)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1837,6 +2047,8 @@ End
 
 Public Function MultiAddEquipmentsUsed(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1851,12 +2063,15 @@ Public Function MultiAddEquipmentsUsed(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEquipmentUse(encid))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientAllEquipReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetTimingCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1867,6 +2082,8 @@ End
 
 Public Function MultiAddEventProfile(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1881,12 +2098,15 @@ Public Function MultiAddEventProfile(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEventProfile(encid, "Events"))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientAllEventReport(encid, "Events")
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetTimingCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -1897,6 +2117,8 @@ End
 
 Public Function MultiAddDevicesUsed(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -1911,12 +2133,15 @@ Public Function MultiAddDevicesUsed(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatPatho.GetPatientEventProfile(encid, "Devices"))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetPatientAllEventReport(encid, "Devices")
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetTimingCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2049,6 +2274,7 @@ End
 Public Function MultiAddInpatientNotes(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2063,13 +2289,15 @@ Public Function MultiAddInpatientNotes(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllAdmitNoteReport(encid)
-      stObservation = modClinFormats.GetAdmitNotesCollToTable(sColl)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllAdmitNoteReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetAdmitNotesCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2080,6 +2308,8 @@ End
 
 Public Function MultiAddTherapeuticPlanning(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2094,12 +2324,15 @@ Public Function MultiAddTherapeuticPlanning(Optional sTitle As String) As String
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatReports.GetPatientPlanningReport(encid))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllPatPlanningReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetSOAPlanCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2140,6 +2373,8 @@ End
 
 Public Function MultiAddDischargeNotes(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2154,12 +2389,15 @@ Public Function MultiAddDischargeNotes(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatReports.GetPatientNotesAllTypes(encid, "Discharge Notes"))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllDischargeNoteReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetSingleNotesCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2170,6 +2408,8 @@ End
 
 Public Function MultiAddDeliveryProfile(Optional sTitle As String) As String[]
 
+  Dim xout As String
+  Dim sColl As Collection
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2184,12 +2424,15 @@ Public Function MultiAddDeliveryProfile(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      stObservation = modString.GetHTMLListFormat(modPatReports.DeliveryReportbyMother(encid))
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllDeliveryReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetDeliveryCollToTable(sColl)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2200,6 +2443,7 @@ End
 
 Public Function MultiAddDischargeMedication(Optional sTitle As String) As String[]
 
+  Dim sColl As Collection
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2217,7 +2461,8 @@ Public Function MultiAddDischargeMedication(Optional sTitle As String) As String
     If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
       stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
     Else
-      stObservation = modClinicReport.DischargeMedString(encid)
+      sColl = modClinicReportAll.GetDischargeMedReport(encid)
+      stObservation = modClinFormats.GetMedicineVarToTable(sColl, True)
       AddPatReportCollEnc(encid, stChapter, stObservation)
     Endif
     observList.Add(encid & "|" & stObservation)
@@ -2262,6 +2507,7 @@ End
 Public Function MultiAddCompleteLaboratory(strUnit As String, Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2276,13 +2522,15 @@ Public Function MultiAddCompleteLaboratory(strUnit As String, Optional sTitle As
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllLabTestReport(encid, strUnit)
-      stObservation = modClinFormats.GetExamCollToTable(sColl, True)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllLabTestReport(encid, strUnit)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetExamCollToTable(sColl, True)
+
     observList.Add(encid & "|" & stObservation)
   Next
 
@@ -2324,6 +2572,7 @@ End
 Public Function MultiAddCompleteRadiology(Optional sTitle As String) As String[]
 
   Dim sColl As Collection
+  Dim xout As String
   Dim asx As New String[0]
   Dim encid As String
   Dim stChapter As String
@@ -2338,13 +2587,15 @@ Public Function MultiAddCompleteRadiology(Optional sTitle As String) As String[]
 
   observList = New String[]
   For Each encid In $encList
-    If modPatReportAll.$patReportColl.Exist(encid & "|" & stChapter) Then
-      stObservation = modPatReportAll.$patReportColl[encid & "|" & stChapter]
+    xout = modClinLogSub.GetClinBlockData(encid, $input, stChapter)
+    If xout Then
+      sColl = JSON.Decode(xout)
     Else
-      sColl = modClinicReport.GetAllRadioTestReport(encid)
-      stObservation = modClinFormats.GetExamCollToTable(sColl, False)
-      AddPatReportCollEnc(encid, stChapter, stObservation)
+      sColl = modClinicReportAll.GetAllRadioTestReport(encid)
+      AddPatReportBlockEnc(encid, stChapter, sColl)
     Endif
+    stObservation = modClinFormats.GetExamCollToTable(sColl, False)
+
     observList.Add(encid & "|" & stObservation)
   Next
 

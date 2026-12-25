@@ -1,0 +1,66 @@
+' Gambas module file
+
+Public Function GetClinBlockData(encid As String, sInput As String, sItem As String, Optional sFormat As String) As String
+
+  Dim res As Result
+  Dim xval As String
+
+  If sFormat Then
+    res = modDatabase.$logConn.Find("tblpatientblocks", "fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldformat=&4", encid, sInput, sItem, sFormat)
+  Else
+    res = modDatabase.$logConn.Find("tblpatientblocks", "fldencounterval=&1 and fldinput=&2 and flditem=&3", encid, sInput, sItem)
+  Endif
+  If res.Available Then
+    res.MoveLast
+    If res["flddetail"] Then
+      xval = res["flddetail"]
+    Else
+      xval = ""
+    Endif
+  Else
+    xval = ""
+  Endif
+
+  Return xval
+
+End
+
+Public Sub AddClinBlockReport(encid As String, sInput As String, sItem As String, sFormat As String, sColl As Collection, sLocat As String)
+
+  Dim res As Result
+
+  res = modDatabase.$logConn.Create("tblpatientblocks")
+  res["fldencounterval"] = encid
+  res["fldinput"] = sInput
+  res["flditem"] = sItem
+  res["fldformat"] = sFormat
+  res["flddetail"] = JSON.Encode(sColl)
+  'res["fldembedding"]=""
+  res["fldlocation"] = sLocat
+  res["flduserid"] = modBasic.$lbluser
+  res["fldtime"] = Now()
+  res["fldcomp"] = modBasic.$compID
+  res["fldsave"] = True
+  res.Update
+
+End
+
+Public Sub AddClinBlockListReport(encid As String, sInput As String, sItem As String, sFormat As String, sList As String[], sLocat As String)
+
+  Dim res As Result
+
+  res = modDatabase.$logConn.Create("tblpatientblocks")
+  res["fldencounterval"] = encid
+  res["fldinput"] = sInput
+  res["flditem"] = sItem
+  res["fldformat"] = sFormat
+  res["flddetail"] = JSON.Encode(sList)
+  'res["fldembedding"]=""
+  res["fldlocation"] = sLocat
+  res["flduserid"] = modBasic.$lbluser
+  res["fldtime"] = Now()
+  res["fldcomp"] = modBasic.$compID
+  res["fldsave"] = True
+  res.Update
+
+End

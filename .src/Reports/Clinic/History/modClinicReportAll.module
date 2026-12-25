@@ -1,0 +1,1134 @@
+' Gambas module file
+
+''=================== CLEANED REPORTS ==================================
+''Nursing Dosing
+Public Function GetAllNurDoseReport(encid As String) As Variant[]
+
+  Dim rs As Result
+  Dim res As Result
+  Dim xx As String
+
+  Dim regm As String[]
+  Dim sPt As String[]
+  Dim tot As Integer
+  Dim xval As String
+  Dim xFinal As Variant[]
+  Dim i As Integer
+  Dim xRowVal As Collection
+  Dim xrouLst As String[] = ["fluid", "CIV", "CIn(Epid)", "CIn(Block)"]
+  Dim j As Integer
+
+  For j = 0 To xrouLst.Count - 1
+    xrouLst[j] = "'" & xrouLst[j] & "'"
+  Next
+  xFinal = New Variant[]
+
+  regm = New String[]
+  rs = modDatabase.$myConn.Exec("select fldroute,flditem,flddose,fldfreq from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldstatus=&3 or fldstatus=&4 or fldstatus=&5) and flddose>&6 and fldroute NOT IN(" & xrouLst.Join(",") & ") GROUP BY fldroute,flditem,flddose,fldfreq", encid, "Medicines", "Registered", "Admitted", "Recorded", 0)
+  If rs.Available Then
+    For Each rs
+      xval = rs["fldroute"] & "|" & rs["flditem"] & "|" & rs["flddose"] & "|" & rs["fldfreq"]
+      If regm.Count = 0 Then
+        regm.Add(xval)
+      Else
+        If regm.Exist(xval) = False
+          regm.Add(xval)
+        Endif
+      Endif
+    Next
+    If regm Then
+      regm.Sort()
+    Endif
+
+    i = 1
+    For Each xx In regm
+      sPt = Split(xx, "|")
+      res = modDatabase.$myConn.Exec("select COUNT(fldid) as cnt from tblnurdosing where flddoseno in(select fldid from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldstatus=&3 or fldstatus=&4 or fldstatus=&5) and fldroute=&6 and flditem=&7 and flddose=&8 and fldfreq=&9)", encid, "Medicines", "Registered", "Admitted", "Recorded", sPt[0], sPt[1], sPt[2], sPt[3])                          ''
+      tot = 0
+      If res.Available Then
+        If res["cnt"] Then
+          tot = tot + res["cnt"]
+        Endif
+      Endif
+      If tot Then
+        xRowVal = New Collection
+        xRowVal.Add(modPharmacy.GetMedFormatForMedReport(sPt[1], sPt[0]), "Medicine")
+        xRowVal.Add(sPt[0] & Space(2) & modMedConstant.GetMedicineRegimenInFormat(sPt[0], sPt[1], sPt[2], sPt[3], 0), "Regimen")
+        xRowVal.Add(CStr(tot) & " dose", "Count")
+        xFinal.Add(xRowVal)
+      Endif
+      sPt.Clear
+    Next
+
+  Endif
+
+  Return xFinal
+
+End
+
+''Radiology
+Public Function GetAllRadioTestReport(encid As String) As Collection
+
+  Dim categLst As String[]
+  Dim xcateg As String
+  Dim rsx As Result
+  Dim res As Result
+  Dim xval As Collection
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim aColl As Collection
+  Dim xFull As Collection
+
+  xFull = New Collection
+  categLst = modMedicine.GetPathoCategoryList("Radio")
+  categLst.Add("Uncategorised")
+  For Each xcateg In categLst
+    aColl = New Collection
+    If xcateg = "Uncategorised" Then
+      rsx = modDatabase.$syConn.Exec("select DISTINCT DATE(fldtime_report) AS fldtime_report from tblpatradiotest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtestid in(select fldexamid from tblradio where fldcategory IS NULL)", encid, "Reported", "Verified", "Visible")
+    Else
+      rsx = modDatabase.$syConn.Exec("select DISTINCT DATE(fldtime_report) AS fldtime_report from tblpatradiotest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtestid in(select fldexamid from tblradio where fldcategory=&5)", encid, "Reported", "Verified", "Visible", xcateg)
+    Endif
+    If rsx.Available Then
+      For Each rsx
+        xVar = New Variant[]
+
+        If xcateg = "Uncategorised" Then
+          res = modDatabase.$syConn.Exec("select fldid,fldtime_report,fldreportquanti,fldreportquali,fldtest_type,fldtestid,flduserid_report,fldpacstudy,fldpacseries,fldpacsform,fldpacsnode from tblpatradiotest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtime_report>=&5 and fldtime_report<=&6 and fldtestid in(select fldexamid from tblradio where fldcategory IS NULL)", encid, "Reported", "Verified", "Visible", modDate.StartSqlDate(rsx["fldtime_report"]), modDate.EndSqlDate(rsx["fldtime_report"]))
+        Else
+          res = modDatabase.$syConn.Exec("select fldid,fldtime_report,fldreportquanti,fldreportquali,fldtest_type,fldtestid,flduserid_report,fldpacstudy,fldpacseries,fldpacsform,fldpacsnode from tblpatradiotest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtime_report>=&5 and fldtime_report<=&6 and fldtestid in(select fldexamid from tblradio where fldcategory=&7)", encid, "Reported", "Verified", "Visible", modDate.StartSqlDate(rsx["fldtime_report"]), modDate.EndSqlDate(rsx["fldtime_report"]), xcateg)
+        Endif
+        If res.Available Then
+          For Each res
+            xval = modRadioTest.GetRadiobTestValueSubColl(res["fldid"], True, encid)
+
+            xColl = New Collection
+            xColl.Add(res["fldtestid"], "Variable")
+            xColl.Add(xval, "Observation")
+            xColl.Add(res["flduserid_report"], "User")
+            xColl.Add(res["fldtime_report"], "Date")
+            xVar.Add(xColl)
+          Next
+        Endif
+
+        If xVar.Count Then
+          aColl.Add(xVar, modReportVar.GetDateTimeReport(rsx["fldtime_report"], gb.MediumDate))
+        Endif
+      Next
+    Endif
+    If aColl.Count Then
+      xFull.Add(aColl, xcateg)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Laboratory Tests
+Public Function GetAllLabTestReport(encid As String, sUnit As String) As Collection
+
+  Dim categLst As String[]
+  Dim xcateg As String
+  Dim rsx As Result
+  Dim res As Result
+  Dim xval As Collection
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim aColl As Collection
+  Dim xFull As Collection
+
+  xFull = New Collection
+  categLst = modMedicine.GetPathoCategoryList("Test")
+  categLst.Add("Uncategorised")
+  For Each xcateg In categLst
+    aColl = New Collection
+    If xcateg = "Uncategorised" Then
+      rsx = modDatabase.$syConn.Exec("select DISTINCT DATE(fldtime_sample) AS fldtime_sample from tblpatlabtest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtestid in(select fldtestid from tbltest where fldcategory IS NULL) ORDER BY fldtime_sample", encid, "Reported", "Verified", "Visible")
+    Else
+      rsx = modDatabase.$syConn.Exec("select DISTINCT DATE(fldtime_sample) AS fldtime_sample from tblpatlabtest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtestid in(select fldtestid from tbltest where fldcategory=&5) ORDER BY fldtime_sample", encid, "Reported", "Verified", "Visible", xcateg)
+    Endif
+    If rsx.Available Then
+      For Each rsx
+        xVar = New Variant[]
+
+        If xcateg = "Uncategorised" Then
+          res = modDatabase.$syConn.Exec("select fldid,fldencounterval,fldtime_sample,fldsampletype,fldtestid,fldreportquali,fldtest_type,fldreportquanti,fldtestunit,fldmethod,flduserid_report from tblpatlabtest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtime_sample>=&5 and fldtime_sample<=&6 and fldtestid in(select fldtestid from tbltest where fldcategory IS NULL) ORDER BY fldtime_sample", encid, "Reported", "Verified", "Visible", modDate.StartSqlDate(rsx["fldtime_sample"]), modDate.EndSqlDate(rsx["fldtime_sample"]))                                     ''
+        Else
+          res = modDatabase.$syConn.Exec("select fldid,fldencounterval,fldtime_sample,fldsampletype,fldtestid,fldreportquali,fldtest_type,fldreportquanti,fldtestunit,fldmethod,flduserid_report from tblpatlabtest where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3) and flvisible=&4 and fldtime_sample>=&5 and fldtime_sample<=&6 and fldtestid in(select fldtestid from tbltest where fldcategory=&7) ORDER BY fldtime_sample", encid, "Reported", "Verified", "Visible", modDate.StartSqlDate(rsx["fldtime_sample"]), modDate.EndSqlDate(rsx["fldtime_sample"]), xcateg)
+        Endif
+        If res.Available Then
+          For Each res
+            xval = modLabTest.GetLabTestValueSubColl(res["fldid"], sUnit, True, "tblpatlabtest", "tblpatlabsubtest")
+
+            xColl = New Collection
+            xColl.Add(res["fldtestid"], "Variable")
+            xColl.Add(res["fldsampletype"], "Specimen")
+            xColl.Add(xval, "Observation")
+            xColl.Add(res["flduserid_report"], "User")
+            xColl.Add(res["fldtime_sample"], "Date")
+            xVar.Add(xColl)
+          Next
+        Endif
+
+        If xVar.Count Then
+          aColl.Add(xVar, modReportVar.GetDateTimeReport(rsx["fldtime_sample"], gb.MediumDate))
+        Endif
+      Next
+    Endif
+    If aColl.Count Then
+      xFull.Add(aColl, xcateg)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Structured
+Public Function GetAllRecommendedExamReport(encid As String) As Collection
+
+  Dim categList As String[] = ["Physician Examinations", "Departmental", "Diagnostic Examinations"]
+  Dim sType As String
+
+  Dim catlst As String[]
+  Dim xcateg As String
+
+  Dim aColl As Collection
+  Dim aVar As Variant[]
+  Dim bColl As Collection
+  Dim cColl As Collection
+  Dim xFull As Collection
+
+  Dim res As Result
+  Dim res1 As Result
+  Dim xquali As String
+
+  xFull = New Collection
+  For Each sType In categList
+    cColl = New Collection
+    catlst = modMedicine.FillClinicalSubClass(sType)
+    If catlst And If catlst.Count Then
+      For Each xcateg In catlst
+        bColl = New Collection
+
+        res = modDatabase.$syConn.Exec("select distinct(fldinput) as fldinput from tblpatientexam where fldserialval like &1 and fldencounterval=&2 and fldmethod=&3 and fldsave=&4", "%", encid, xcateg, True)
+        If res.Available Then
+          For Each res
+            aVar = New Variant[]
+            res1 = modDatabase.$syConn.Exec("select fldid,fldtime,fldhead,fldrepquali,fldrepquanti,fldtype,fldoption,flduserid from tblpatientexam where fldserialval like &1 and fldencounterval=&2 and fldmethod=&3 and fldinput=&4 and fldsave=&5", "%", encid, xcateg, res["fldinput"], True)                                            ''
+            If res1.Available Then
+              For Each res1
+
+                aColl = New Collection
+                aColl.Add(res1["fldhead"], "Variable")
+                If res1["fldtype"] = "Quantitative" Then
+                  If res1["fldrepquanti"] Then
+                    aColl.Add(CStr(res1["fldrepquanti"]) & Space(1) & modClinic.GetExamUnit(res1["fldhead"], encid), "Observation")
+                  Endif
+                Else
+                  xquali = ""
+                  If res1["fldoption"] = "Clinical Scale" Then
+                    If modBasic.$ShowScaleMedFormat = "GroupWise" Then
+                      xquali = modString.GetJSONToDualHTMLTable(Trim(res1["fldrepquali"]))
+                    Else
+                      xquali = CStr(res1["fldrepquanti"])
+                    Endif
+                  Else If res1["fldoption"] = "Left and Right" Then
+                    xquali = modString.GetJSONToDualHTMLTable(Trim(res1["fldrepquali"]))
+                  Else
+                    xquali = Trim(res1["fldrepquali"])
+                  Endif
+                  If xquali Then
+                    aColl.Add(xquali, "Observation")
+                  Endif
+                Endif
+                aColl.Add(res1["flduserid"], "User")
+                aColl.Add(res1["fldtime"], "Date")
+                aVar.Add(aColl)
+
+              Next
+            Endif
+            bColl.Add(aVar, xcateg & " : " & res["fldinput"])
+          Next
+        Endif
+
+        cColl.Add(bColl, xcateg)
+      Next
+    Endif
+    xFull.Add(cColl, sType)
+  Next
+
+  Return xfull
+
+End
+
+''Examination
+Public Function GetAllExaminationByEnc(encid As String) As Collection
+
+  Dim categList As String[]
+  Dim xcateg As String
+
+  Dim xColl As Collection
+  Dim aColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  Dim sql As String
+  Dim res As Result
+  Dim res1 As Result
+  Dim xtable As String
+  Dim xval As String
+
+  xFull = New Collection
+  categList = ["ABC Examinations", "Essential Examinations", "Physician Examinations", "Nursing Examinations", "Discharge Examinations"]
+  For Each xcateg In categList
+    aColl = New Collection
+    res1 = modDatabase.$syConn.Exec("select DISTINCT DATE(fldtime) AS fldtime from tblpatientexam where fldencounterval=&1 and fldsave=&2 and fldinput like &3 ORDER BY fldtime", encid, True, xcateg)
+    If res1.Available Then
+      For Each res1
+
+        xVar = New Variant[]
+        sql = "select fldid,fldtime,fldhead,fldrepquali,fldrepquanti,fldtype,flduserid,fldcomp,fldoption from tblpatientexam where fldencounterval=&1 and fldsave=&2 and fldinput like &3 and fldtime>=&4 and fldtime<=&5 ORDER BY fldtime"
+        res = modDatabase.$syConn.Exec(sql, encid, True, xcateg, modDate.StartSqlDate(res1["fldtime"]), modDate.EndSqlDate(res1["fldtime"]))
+        If res.Available Then
+          For Each res
+            xval = ""
+            If res["fldtype"] = "Quantitative" Then
+              xval = CStr(res["fldrepquanti"])
+            Else
+              If res["fldrepquali"] Then
+                If res["fldoption"] = "Clinical Scale" Then
+                  If modBasic.$ShowScaleMedFormat = "GroupWise" Then
+                    xval = modString.GetJSONToDualHTMLTable(Trim(res["fldrepquali"]))
+                  Else
+                    xval = CStr(res["fldrepquanti"])
+                  Endif
+                Else If res["fldoption"] = "Left and Right" Then
+                  xval = modString.GetJSONToDualHTMLTable(Trim(res["fldrepquali"]))
+                Else
+                  xval = Trim(res["fldrepquali"])
+                Endif
+              Else
+                xval = ""
+              Endif
+              xtable = ""
+              xtable = modClinic.GetSubExamQualiList(encid, res["fldoption"], res["fldid"])
+              If xtable Then
+                xval = xval & xtable
+              Endif
+            Endif
+
+            xColl = New Collection
+            xColl.Add(res["fldhead"], "Variable")
+            xColl.Add(xval, "Observation")
+            xColl.Add(res["flduserid"], "User")
+            xColl.Add(res["fldtime"], "Date")
+            xVar.Add(xColl)
+          Next
+        Endif
+
+        If xVar.Count Then
+          aColl.Add(xVar, modReportVar.GetDateTimeReport(res1["fldtime"], gb.MediumDate))
+        Endif
+      Next
+    Endif
+    If aColl.Count Then
+      xFull.Add(aColl, xcateg)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Demographics
+Public Function GetAllDemographicReport(encid As String) As Collection
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  Dim compLst As String[]
+  Dim xcomp As String
+  Dim res As Result
+
+  xFull = New Collection
+  compLst = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldcomp) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2", encid, "Demographics"))
+  For Each xcomp In compLst
+    xVar = New Variant[]
+    res = modDatabase.$syConn.Exec("select fldtime,flditem,fldreportquali,flddetail,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and fldcomp=&3", encid, "Demographics", xcomp)
+    If res.Available Then
+      For Each res
+        xColl = New Collection
+        xColl.Add(res["flditem"], "Category")
+        xColl.Add(res["fldreportquali"], "Description")
+        xColl.Add(res["flduserid"], "User")
+        xColl.Add(res["fldtime"], "Date")
+        xVar.Add(xColl)
+      Next
+    Endif
+    If xVar.Count Then
+      xFull.Add(xVar, xcomp)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Consultations
+Public Function GetPatientCOnsultDetail(encid As String) As Collection
+
+  Dim tbList As String[] = ["tblconsult", "tblopvisit"]
+  Dim xtable As String
+  Dim res As Result
+
+  Dim xtype As String
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+  For Each xtable In tbList
+    xVar = New Variant[]
+    If xtable = "tblconsult" Then
+      xtype = "Consultation"
+      res = modDatabase.$myConn.Exec("select fldconsultname,fldconsulttime,fldstatus,fldorduserid as flduserid,fldoutcome,fldpresummary,fldsummary from tblconsult where fldencounterval=&1", encid)
+    Else If xtable = "tblopvisit"
+      xtype = "Other Visits"
+      res = modDatabase.$myConn.Exec("select fldconsultname,fldconsulttime,fldstatus,flduserid,fldoutcome,fldpresummary,fldsummary from tblopvisit where fldencounterval=&1", encid)
+    Endif
+    If res.Available Then
+      For Each res
+        xColl = New Collection
+        xColl.Add(res["fldconsultname"], "Department")
+        xColl.Add(res["fldstatus"], "Status")
+        xColl.Add(res["fldpresummary"], "Request")
+        xColl.Add(res["fldsummary"], "Response")
+        xColl.Add(res["fldoutcome"], "Outcome")
+        xColl.Add(res["flduserid"], "User")
+        xColl.Add(res["fldconsulttime"], "Date")
+        xVar.Add(xColl)
+      Next
+    Endif
+    If xVar.Count Then
+      xFull.Add(xVar, xtype)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Complaints (unstructured + Structured)
+Public Function GetPatientAllComplaintsReport(encid As String) As Collection
+
+  Dim compLst2 As String[]
+  Dim compLst1 As String[]
+  Dim compLst3 As String[]
+  Dim xCompAll As String[]
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  Dim xUnitLst As String[]
+  Dim res As Result
+  Dim sql1 As String
+  Dim sql2 As String
+  Dim res1 As Result
+  Dim xstr As String
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+  xUnitLst = modMedicine.$SymptomFrequency
+
+  ''with Location
+  xCompAll = New String[]
+  compLst2 = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldlocation) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and fldsave=&3", encid, "Presenting Symptoms", True))
+  If compLst2.Count Then
+    xCompAll.Insert(compLst2)
+  Endif
+  compLst1 = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldlocation) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3", encid, "History", "General Complaints"))
+  If compLst1.Count Then
+    xCompAll.Insert(compLst1)
+  Endif
+  compLst3 = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldlocation) as col from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3", encid, "History", "General Complaints"))
+  If compLst3.Count Then
+    xCompAll.Insert(compLst3)
+  Endif
+  compLst = modString.GetDistinctStringArray(xCompAll)
+  For Each xcomp In compLst
+    xVar = New Variant[]
+    ''general complaints
+    sql1 = "select flddetail,fldreportquali,fldtime,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+    sql2 = "select flddetail,fldreportquali,fldtime,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+    res1 = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "History", "General Complaints", xcomp)
+    If res1.Available Then
+      res1.MoveLast
+      xColl = New Collection
+      xColl.Add("General Complaints", "Category")
+      xColl.Add(res1["flddetail"], "Description")
+      xColl.Add(res1["flduserid"], "User")
+      xColl.Add(res1["fldtime"], "Date")
+      xVar.Add(xColl)
+    Endif
+
+    ''formatted complaints
+    res = modDatabase.$syConn.Exec("select fldtime,flditem,fldreportquali,fldreportquanti,flddetail,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and fldsave=&3 and fldlocation=&4", encid, "Presenting Symptoms", True, xcomp)
+    If res.Available Then
+      For Each res
+        xstr = ""
+        If xUnitLst.Exist(res["fldreportquali"]) Then
+          If res["fldreportquali"] = "Absent" Then
+            xstr = res["fldreportquali"]
+          Else
+            xstr = CStr(res["fldreportquanti"]) & Space(1) & res["fldreportquali"]
+          Endif
+        Else
+          If res["fldreportquanti"] Then
+            xstr = modDate.ConvertHoursToString(res["fldreportquanti"])
+          Else
+            xstr = ""
+          Endif
+          If res["fldreportquali"] Then
+            xstr = xstr & Space(1) & res["fldreportquali"]
+          Endif
+        Endif
+
+        xColl = New Collection
+        xColl.Add(res["flditem"], "Category")
+        If res["flddetail"] Then
+          xColl.Add(xstr & " [" & res["flddetail"] & "]", "Description")
+        Else
+          xColl.Add(xstr, "Description")
+        Endif
+        xColl.Add(res["flduserid"], "User")
+        xColl.Add(res["fldtime"], "Date")
+        xVar.Add(xColl)
+      Next
+    Endif
+
+    If xVar.Count Then
+      xFull.Add(xVar, xcomp)
+    Endif
+  Next
+
+  ''Unspecific
+  xVar = New Variant[]
+  ''general complaints
+  sql1 = "select flddetail,fldreportquali,fldtime,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+  sql2 = "select flddetail,fldreportquali,fldtime,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+  res1 = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "History", "General Complaints")
+  If res1.Available Then
+    res1.MoveLast
+    xColl = New Collection
+    xColl.Add("General Complaints", "Category")
+    xColl.Add(res1["flddetail"], "Description")
+    xColl.Add(res1["flduserid"], "User")
+    xColl.Add(res1["fldtime"], "Date")
+    xVar.Add(xColl)
+  Endif
+
+  ''formatted complaints
+  res = modDatabase.$syConn.Exec("select fldtime,flditem,fldreportquali,fldreportquanti,flddetail,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and fldsave=&3 and fldlocation IS NULL", encid, "Presenting Symptoms", True)
+  If res.Available Then
+    For Each res
+      xstr = ""
+      If xUnitLst.Exist(res["fldreportquali"]) Then
+        If res["fldreportquali"] = "Absent" Then
+          xstr = res["fldreportquali"]
+        Else
+          xstr = CStr(res["fldreportquanti"]) & Space(1) & res["fldreportquali"]
+        Endif
+      Else
+        If res["fldreportquanti"] Then
+          xstr = modDate.ConvertHoursToString(res["fldreportquanti"])
+        Else
+          xstr = ""
+        Endif
+        If res["fldreportquali"] Then
+          xstr = xstr & Space(1) & res["fldreportquali"]
+        Endif
+      Endif
+
+      xColl = New Collection
+      xColl.Add(res["flditem"], "Category")
+      If res["flddetail"] Then
+        xColl.Add(xstr & " [" & res["flddetail"] & "]", "Description")
+      Else
+        xColl.Add(xstr, "Description")
+      Endif
+      xColl.Add(res["flduserid"], "User")
+      xColl.Add(res["fldtime"], "Date")
+      xVar.Add(xColl)
+    Next
+  Endif
+  If xVar.Count Then
+    xFull.Add(xVar, "Unspecified")
+  Endif
+
+  Return xFull
+
+End
+
+''History (All Types)
+Public Function GetPatientHistoryAllTypes(encid As String) As Collection
+
+  Dim sql1 As String
+  Dim sql2 As String
+  Dim rsx As Result
+  Dim rsy As Result
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  Dim xList As String[]
+  Dim xtype As String
+  Dim res As Result
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  ''with Location
+  sql1 = "select distinct(fldlocation) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem<>&3"
+  sql2 = "select distinct(fldlocation) as col from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem<>&3"
+  rsx = modDatabase.$syConn.Exec(sql1 & " UNION " & sql2, encid, "History", "General Complaints")
+  compLst = modControlSub.GetDirectFillresult(rsx)
+
+  For Each xcomp In compLst
+    xVar = New Variant[]
+    sql1 = "select distinct(flditem) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem<>&3 and fldlocation=&4"
+    sql2 = "select distinct(flditem) as col from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem<>&3 and fldlocation=&4"
+    rsy = modDatabase.$syConn.Exec(sql1 & " UNION " & sql2, encid, "History", "General Complaints", xcomp)
+    xList = modControlSub.GetDirectFillresult(rsy)
+    If xList And If xList.Count Then
+      For Each xtype In xList
+        sql1 = "select flddetail,fldreportquali,fldtime,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+        sql2 = "select flddetail,fldreportquali,fldtime,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+        res = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "History", xtype, xcomp)
+        If res.Available = True Then
+          res.MoveLast
+          xColl = New Collection
+          xColl.Add(xtype, "Category")
+          xColl.Add(res["flddetail"], "Description")
+          xColl.Add(res["flduserid"], "User")
+          xColl.Add(res["fldtime"], "Date")
+          xVar.Add(xColl)
+        Endif
+      Next
+    Endif
+    If xVar.Count Then
+      xFull.Add(xVar, xcomp)
+    Endif
+  Next
+
+  ''No Location
+  xVar = New Variant[]
+  sql1 = "select distinct(flditem) as col from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem<>&3 and fldlocation IS NULL"
+  sql2 = "select distinct(flditem) as col from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem<>&3 and fldlocation IS NULL"
+  rsy = modDatabase.$syConn.Exec(sql1 & " UNION " & sql2, encid, "History", "General Complaints")
+  xList = modControlSub.GetDirectFillresult(rsy)
+  If xList And If xList.Count Then
+    For Each xtype In xList
+      sql1 = "select flddetail,fldreportquali,fldtime,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+      sql2 = "select flddetail,fldreportquali,fldtime,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+      res = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "History", xtype)
+      If res.Available = True Then
+        res.MoveLast
+        xColl = New Collection
+        xColl.Add(xtype, "Category")
+        xColl.Add(res["flddetail"], "Description")
+        xColl.Add(res["flduserid"], "User")
+        xColl.Add(res["fldtime"], "Date")
+        xVar.Add(xColl)
+      Endif
+    Next
+  Endif
+  If xVar.Count Then
+    xFull.Add(xVar, "Unspecified")
+  Endif
+
+  Return xFull
+
+End
+
+''Single History data
+Public Function GetLastHistoryReport(encid As String, sType As String) As Collection
+
+  Dim xColl As Collection
+  Dim sql1 As String
+  Dim sql2 As String
+  Dim res As Result
+
+  xColl = New Collection
+  sql1 = "select flddetail,fldreportquali,fldtime,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+  sql2 = "select flddetail,fldreportquali,fldtime,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+  res = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "History", sType)
+  If res.Available = True Then
+    res.MoveLast
+    xColl.Add(sType, "Category")
+    xColl.Add(res["flddetail"], "Description")
+    xColl.Add(res["flduserid"], "User")
+    xColl.Add(res["fldtime"], "Date")
+  Endif
+
+  Return xColl
+
+End
+
+''OPD and Discharge Notes
+Private Function GetAllSingNotesReport(encid As String, xList As String[]) As Collection
+
+  Dim xcateg As String
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  Dim sql1 As String
+  Dim sql2 As String
+  Dim rsx As Result
+  Dim res As Result
+  Dim res1 As Result
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  For Each xcateg In xList
+    xVar = New Variant[]
+    sql1 = "select distinct(fldlocation) as fldlocation from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+    sql2 = "select distinct(fldlocation) as fldlocation from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+    rsx = modDatabase.$syConn.Exec(sql1 & " UNION " & sql2, encid, "Notes", xcateg)
+    compLst = modControlSub.GetDirectFillresult(rsx)
+
+    ''for each location
+    For Each xcomp In compLst
+      sql1 = "select fldtime,flditem,fldreportquali,flddetail,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+      sql2 = "select fldtime,flditem,fldreportquali,flddetail,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation=&4"
+      res = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "Notes", xcateg, xcomp)
+      If res.Available Then
+        res.MoveLast
+        xColl = New Collection
+        xColl.Add(xcomp, "Category")
+        xColl.Add(res["flddetail"], "Description")
+        xColl.Add(res["fldreportquali"], "Impression")
+        xColl.Add(res["flduserid"], "User")
+        xColl.Add(res["fldtime"], "Date")
+        xVar.Add(xColl)
+      Endif
+    Next
+
+    ''Unspecified
+    sql1 = "select fldtime,flditem,fldreportquali,flddetail,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+    sql2 = "select fldtime,flditem,fldreportquali,flddetail,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldlocation IS NULL"
+    res1 = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "Notes", xcateg)
+    If res1.Available Then
+      res1.MoveLast
+      xColl = New Collection
+      xColl.Add("Unspecified", "Category")
+      xColl.Add(res1["flddetail"], "Description")
+      xColl.Add(res1["fldreportquali"], "Impression")
+      xColl.Add(res1["flduserid"], "User")
+      xColl.Add(res1["fldtime"], "Date")
+      xVar.Add(xColl)
+    Endif
+
+    If xVar.Count Then
+      xFull.Add(xVar, xcateg)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''OPD Notes
+Public Function GetAllOPDNoteReport(encid As String) As Collection
+
+  Dim xList As String[] = ["Initial Planning", "Expert Planning"]
+  Dim xFull As Collection
+
+  xFull = GetAllSingNotesReport(encid, xList)
+
+  Return xFull
+
+End
+
+''Discharge Notes
+Public Function GetAllDischargeNoteReport(encid As String) As Collection
+
+  Dim xList As String[]
+  Dim xFull As Collection
+
+  xList = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select DISTINCT(flditem) as col from tbldischarge"))
+  If xList.Count = 0 Then
+    xList = ["Discharge Notes"]
+  Endif
+  xFull = GetAllSingNotesReport(encid, xList)
+
+  Return xFull
+
+End
+
+''Admit Notes
+Public Function GetAllAdmitNoteReport(encid As String) As Collection
+
+  Dim xList As String[] = ["Progress Note", "Clinicians Note", "Nurses Note", "Transfer Note"]
+  Dim xcateg As String
+
+  Dim sql1 As String
+  Dim sql2 As String
+  Dim rsx As Result
+  Dim res As Result
+
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim aColl As Collection
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  For Each xcateg In xList
+    aColl = New Collection
+    sql1 = "select DISTINCT DATE(fldtime) AS fldtime from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+    sql2 = "select DISTINCT DATE(fldtime) AS fldtime from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3"
+    rsx = modDatabase.$syConn.Exec(sql1 & " UNION " & sql2, encid, "Notes", xcateg)
+    If rsx.Available Then
+      For Each rsx
+        xVar = New Variant[]
+
+        sql1 = "select fldtime,flditem,fldreportquali,flddetail,fldlocation,flduserid from tblexamgeneral where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldtime>=&4 and fldtime<=&5"
+        sql2 = "select fldtime,flditem,fldreportquali,flddetail,fldlocation,flduserid from tblpatientnotes where fldencounterval=&1 and fldinput=&2 and flditem=&3 and fldtime>=&4 and fldtime<=&5"
+        res = modDatabase.$syConn.Exec(sql1 & " UNION ALL " & sql2 & " ORDER BY fldtime", encid, "Notes", xcateg, modDate.StartSqlDate(rsx["fldtime"]), modDate.EndSqlDate(rsx["fldtime"]))
+        If res.Available Then
+          For Each res
+            xColl = New Collection
+            xColl.Add(res["fldlocation"], "Category")
+            xColl.Add(res["flddetail"], "Description")
+            xColl.Add(res["fldreportquali"], "Impression")
+            xColl.Add(res["flduserid"], "User")
+            xColl.Add(res["fldtime"], "Date")
+            xVar.Add(xColl)
+          Next
+        Endif
+
+        If xVar.Count Then
+          aColl.Add(xVar, modReportVar.GetDateTimeReport(rsx["fldtime"], gb.MediumDate))
+        Endif
+      Next
+    Endif
+
+    If aColl.Count Then
+      xFull.Add(aColl, xcateg)
+    Endif
+  Next
+
+  Return xFull
+
+End
+
+''Medicines
+Private Function GetMedicineColl(sType As String, rs As Result) As Variant[]
+
+  Dim xFinal As Variant[]
+  Dim xcoll As Collection
+
+  xFinal = New Variant[]
+  For Each rs
+    xcoll = New Collection
+    If sType = "Medicines" Then
+      xcoll.Add(modPharmacy.GetMedFormatForMedReport(rs["flditem"], rs["fldroute"]), "Particulars")
+      If rs["flddose"] Then
+        If rs["fldfreq"] = "Tapering" Then
+          xcoll.Add(modPharmacy.GetTaperingRegimen(rs["fldid"]), "Regimen")
+        Else
+          xcoll.Add(modMedConstant.GetMedicineRegimenInFormat(rs["fldroute"], rs["flditem"], rs["flddose"], rs["fldfreq"], rs["flddays"]), "Regimen")
+        Endif
+      Endif
+    Else
+      xcoll.Add(rs["flditem"], "Particulars")
+    Endif
+    xcoll.Add(rs["fldqtydisp"], "Quantity")
+    xcoll.Add(rs["flddirection"], "Direction")
+    xcoll.Add(rs["fldstarttime"], "Date")
+    xFinal.Add(xcoll)
+  Next
+
+  Return xFinal
+
+End
+
+''NonAvailableMedString
+Public Function GetNonAvailMedReport(encid As String, sType As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  xcoll = New Collection
+  compLst = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldcomp) as col from tblpatoutdosing where fldencounterval=&1 and flditemtype=&2", encid, sType))
+  For Each xcomp In compLst
+    rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,fldqtydisp,flddirection,fldstarttime from tblpatoutdosing where fldencounterval=&1 and flditemtype=&2 and fldcomp=&3", encid, sType, xcomp)                 ''
+    If rs.Available Then
+      xcoll.Add(GetMedicineColl(sType, rs), xcomp)
+    Endif
+  Next
+
+  Return xcoll
+
+End
+
+''GetRequestMedString
+Public Function GetAllRequestMedReport(encid As String, sType As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  xcoll = New Collection
+  compLst = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldcomp_order) as col from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldorder=&3 or fldorder=&4) and fldcurval=&5", encid, sType, "Request", "UseOwn", "Continue"))
+  For Each xcomp In compLst
+    rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,(fldqtydisp-fldqtyret) as fldqtydisp,flddirection,fldstarttime,fldlevel from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldorder=&3 or fldorder=&4) and fldcurval=&5 and fldcomp_order=&6", encid, sType, "Request", "UseOwn", "Continue", xcomp)
+    If rs.Available Then
+      xcoll.Add(GetMedicineColl(sType, rs), xcomp)
+    Endif
+  Next
+
+  Return xcoll
+
+End
+
+''PendingRequestMedString
+Public Function GetPendingRequestMedReport(encid As String, sType As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  xcoll = New Collection
+  compLst = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldcomp_order) as col from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and fldorder=&3 and fldsave_order=&4 and fldlevel=&5 and fldcurval=&6", encid, sType, "Request", False, "Requested", "Continue"))
+  For Each xcomp In compLst
+    rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,(fldqtydisp-fldqtyret) as fldqtydisp,flddirection,fldstarttime from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and fldorder=&3 and fldsave_order=&4 and fldlevel=&5 and fldcurval=&6 and fldcomp_order=&7", encid, sType, "Request", False, "Requested", "Continue", xcomp)                 ''
+    If rs.Available Then
+      xcoll.Add(GetMedicineColl(sType, rs), xcomp)
+    Endif
+  Next
+
+  Return xcoll
+
+End
+
+''GetDispensedPharm
+Public Function GetDispensedPharmReport(encid As String, sType As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+  Dim compLst As String[]
+  Dim xcomp As String
+
+  xcoll = New Collection
+  compLst = modControlSub.GetDirectFillresult(modDatabase.$syConn.Exec("select distinct(fldcomp_order) as col from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldorder=&3 or fldorder=&4) and fldsave_order=&5 and fldlevel=&6 and fldqtydisp>fldqtyret", encid, sType, "Request", "UseOwn", True, "Dispensed"))
+  For Each xcomp In compLst
+    rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,(fldqtydisp-fldqtyret) as fldqtydisp,flddirection,fldstarttime from tblpatdosing where fldencounterval=&1 and flditemtype=&2 and (fldorder=&3 or fldorder=&4) and fldsave_order=&5 and fldlevel=&6 and fldcomp_order=&7 and fldqtydisp>fldqtyret", encid, sType, "Request", "UseOwn", True, "Dispensed", xcomp)       ''
+    If rs.Available Then
+      xcoll.Add(GetMedicineColl(sType, rs), xcomp)
+    Endif
+  Next
+
+  Return xcoll
+
+End
+
+''AdmittedMedString
+Public Function GetAdmittedMedReport(encid As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+
+  xcoll = New Collection
+  rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,(fldqtydisp-fldqtyret) as fldqtydisp,flddirection,fldstarttime from tblpatdosing where fldencounterval=&1 and fldstatus=&2 and fldcurval=&3 and flditemtype=&4", encid, "Admitted", "Continue", "Medicines")
+  If rs.Available Then
+    xcoll.Add(GetMedicineColl("Medicines", rs), "Medicines")
+  Endif
+
+  Return xcoll
+
+End
+
+''DischargeMedString
+Public Function GetDischargeMedReport(encid As String) As Collection
+
+  Dim xcoll As Collection
+  Dim rs As Result
+
+  xcoll = New Collection
+  rs = modDatabase.$syConn.Exec("select fldid,fldroute,flditem,flddose,fldfreq,flddays,flditemtype,(fldqtydisp-fldqtyret) as fldqtydisp,flddirection,fldstarttime from tblpatdosing where fldencounterval=&1 and (fldstatus=&2 or fldstatus=&3 or fldstatus=&4 or fldstatus=&5 or fldstatus=&6) and fldcurval=&7 and flditemtype=&8", encid, "Discharged", "LAMA", "Death", "Refer", "Absconder", "Continue", "Medicines")
+  If rs.Available Then
+    xcoll.Add(GetMedicineColl("Medicines", rs), "Medicines")
+  Endif
+
+  Return xcoll
+
+End
+
+Public Function GetPatientAllEquipReport(encid As String) As Collection
+
+  Dim rsx As Result
+  Dim res As Result
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  rsx = modDatabase.$myConn.Exec("select distinct(flditem) as flditem from tblpattiming where fldencounterval=&1 and fldtype=&2", encid, "Equipment")
+  If rsx.Available Then
+    For Each rsx
+
+      res = modDatabase.$myConn.Exec("select flditem,fldfirsttime,fldsecondtime,fldsecondreport,fldcomment from tblpattiming where fldencounterval=&1 and fldtype=&2 and flditem=&3", encid, "Equipment", rsx["flditem"])
+      xVar = New Variant[]
+      If res.Available Then
+        For Each res
+          xColl = New Collection
+          xColl.Add(res["fldfirsttime"], "Start")
+          xColl.Add(res["fldsecondtime"], "Close")
+          xColl.Add(res["fldcomment"], "Comment")
+          xVar.Add(xColl)
+        Next
+      Endif
+
+      If xVar.Count Then
+        xFull.Add(xVar, rsx["flditem"])
+      Endif
+    Next
+  Endif
+
+  Return xFull
+
+End
+
+Public Function GetPatientAllEventReport(encid As String, sType As String) As Collection
+
+  Dim rsx As Result
+  Dim res As Result
+  Dim xColl As Collection
+  Dim xVar As Variant[]
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  rsx = modDatabase.$myConn.Exec("select distinct(flditem) as flditem from tblpatevents where fldencounterval=&1 and fldtype=&2", encid, sType)
+  If rsx.Available Then
+    For Each rsx
+
+      res = modDatabase.$myConn.Exec("select flditem,fldfirsttime,fldsecondtime,flddetail from tblpatevents where fldencounterval=&1 and fldtype=&2 and flditem=&3", encid, sType, rsx["flditem"])
+      xVar = New Variant[]
+      If res.Available Then
+        For Each res
+          xColl = New Collection
+          xColl.Add(res["fldfirsttime"], "Start")
+          xColl.Add(res["fldsecondtime"], "Close")
+          xColl.Add(res["flddetail"], "Comment")
+          xVar.Add(xColl)
+        Next
+      Endif
+
+      If xVar.Count Then
+        xFull.Add(xVar, rsx["flditem"])
+      Endif
+    Next
+  Endif
+
+  Return xFull
+
+End
+
+Public Function GetAllPatPlanningReport(encid As String) As Collection
+
+  Dim rsx As Result
+  Dim res As Result
+  Dim xVar As Variant[]
+  Dim xColl As Collection
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  rsx = modDatabase.$myConn.Exec("select distinct(flduserid) as flduserid from tblpatplanning where fldencounterval=&1 and fldplancategory=&2", encid, "Clinician Plan")
+  If rsx.Available Then
+    For Each rsx
+
+      res = modDatabase.$syConn.Exec("select fldtime,fldproblem,fldsubjective,fldobjective,fldassess,fldplan,flduserid from tblpatplanning where fldencounterval=&1 and fldplancategory=&2 and flduserid=&3", encid, "Clinician Plan", rsx["flduserid"])
+      xVar = New Variant[]
+      If res.Available = True Then
+        For Each res
+          xColl = New Collection
+          xColl.Add(res["fldproblem"], "Problem")
+          xColl.Add(res["fldsubjective"], "Subjective")
+          xColl.Add(res["fldobjective"], "Objective")
+          xColl.Add(res["fldassess"], "Assessment")
+          xColl.Add(res["fldplan"], "Planning")
+          xColl.Add(res["flduserid"], "User")
+          xColl.Add(res["fldtime"], "Date")
+          xVar.Add(xColl)
+        Next
+      Endif
+
+      If xVar.Count Then
+        xFull.Add(xVar, rsx["flduserid"])
+      Endif
+    Next
+  Endif
+
+  Return xFull
+
+End
+
+Public Function GetAllDeliveryReport(encid As String) As Collection
+
+  Dim typeLst As String[] = ["Live Baby", "Fresh Still Birth", "Macerated Still Birth"]
+  Dim xtype As String
+  Dim res As Result
+
+  Dim xVar As Variant[]
+  Dim xColl As Collection
+  Dim xFull As Collection
+
+  xFull = New Collection
+
+  For Each xtype In typeLst
+
+    res = modDatabase.$syConn.Exec("select fldid,flddelresult,flddeltype,fldbabypatno,flddeltime,flddelwt,fldbabyref from tblconfinement where fldencounterval=&1 and flddeltype=&2", encid, xtype)
+    xVar = New Variant[]
+    If res.Available Then
+      For Each res
+        xColl = New Collection
+        xColl.Add(res["flddeltime"], "Delivery Date")
+        xColl.Add(res["flddeltype"], "Delivery Type")
+        xColl.Add(res["flddelresult"], "Delivery Result")
+        xColl.Add(res["fldbabyref"], "Birth Reference")
+        xColl.Add(res["fldbabypatno"], "Baby Patient ID")
+        xColl.Add(res["fldbabypatno"], "Baby Gender")
+        xColl.Add(res["flddelwt"] & " grams", "Birth Weight")
+        xVar.Add(xColl)
+      Next
+    Endif
+
+    If xVar.Count Then
+      xFull.Add(xVar, xtype)
+    Endif
+  Next
+
+  Return xFull
+
+End
