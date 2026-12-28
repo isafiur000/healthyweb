@@ -5,6 +5,7 @@ Private $sType As String
 Private $gender As String
 
 Private $xFinList As String[]
+Private $xConxtLst As String[]
 Private $PatNum As String
 Private $rData As Result
 Private $aMyFields As String[]
@@ -31,7 +32,7 @@ Public Sub _new(patId As String, sType As String, HideList As Boolean, PanelClas
     txtnewencid.Text = $patId
     $PatNum = modPatient.GetPatientNoByEnc($patId)
   Endif
-  $xFinList = GetSelectedItemList()
+  $xFinList = GetSelectedItemList("PatientHistory")
   If Not $xFinList.Count Then
     If MMain.$SISHAppMode = "Portal" Then
       $xFinList = ["Provisional Diagnosis", "Final Diagnosis", "Laboratory Tests", "Radiological Findings", "Treatment Advised", "Outpatient Advice", "Glass Prescription", "Orders for New Visit", "Unavailable Medicines"]         ''
@@ -49,6 +50,7 @@ Public Sub _new(patId As String, sType As String, HideList As Boolean, PanelClas
       Endif
     Endif
   Endif
+  $xConxtLst = GetSelectedItemList("PatientContext")
   rbmetric.Value = True
   $clinQAModels = modMLModels.GetAIModelsList("medical-QA")
 
@@ -105,13 +107,8 @@ End
 
 Public Sub btnselect_Click()
 
-  Dim i As Integer
-
   $xFinList = SelectMedBody("PatientHistory", "View")
   If $xFinList And If $xFinList.Count Then
-    For i = 0 To $xFinList.Count - 1
-      modSettings.SaveSettingsToFile("PatientHistory/content_" & CStr(i + 1), $xFinList[i])                   ''
-    Next
     AddListBiewContent($xFinList)
   Endif
 
@@ -246,7 +243,7 @@ Public Sub mnuprint_Click()
 
 End
 
-Private Function GetSelectedItemList() As String[]
+Private Function GetSelectedItemList(sChapter As String) As String[]
 
   Dim xx As String[]
   Dim i As Integer
@@ -254,10 +251,10 @@ Private Function GetSelectedItemList() As String[]
 
   xx = New String[]
   For i = 0 To 99
-    xitem = modSettings.ShowSettingFromFIle("PatientHistory/content_" & CStr(i + 1))
+    xitem = ""
+    xitem = modSettings.ShowSettingFromFIle(sChapter & "/content_" & CStr(i + 1))
     If xitem Then
       xx.Add(xitem)
-      xitem = ""
     Endif
   Next
 
