@@ -406,6 +406,9 @@ Private Function GetRegistration(sBookID As String) As String
   Dim xday As Integer
   Dim xfollow As String
 
+  Dim resx As Result
+  Dim xendte As Date
+
   res = modDatabase.$myConn.Exec("select fldpatientval,fldconsultdate,fldadmitlocat,flduserid,flddisctype,fldbillingmode,fldencounterval,fldinvoice,fldpayreference,flditemamt,fldstate from tblonlinebook where fldbookingval=&1", sBookID)
   If res.Available Then
     ''get Patient No
@@ -506,6 +509,8 @@ Private Function GetRegistration(sBookID As String) As String
           xnhis = modPatient.GetHospCodeByPatientNo(xoldpat)
 
           If xnhis Then
+            xcrdt = 0
+            xcharity = 0
             If xrefer = "Medical SSF" Then
               xmsg = modSSF.CheckSSFOPDValues(xnhis)
               If xmsg Then
@@ -516,7 +521,9 @@ Private Function GetRegistration(sBookID As String) As String
                   xvalid = xmsg[1]
                 Endif
                 xcharity = 0
-                yPackGo = True
+                If xcrdt Then
+                  yPackGo = True
+                Endif
               Endif
 
             Else If xrefer = "Claim Code" Then
@@ -532,7 +539,9 @@ Private Function GetRegistration(sBookID As String) As String
                   xpolicy = xmsg[2]
                 Endif
                 xcharity = 0
-                yPackGo = True
+                If xcrdt Then
+                  yPackGo = True
+                Endif
               Endif
 
             Else If xrefer = "Staff List" Then
@@ -544,14 +553,48 @@ Private Function GetRegistration(sBookID As String) As String
                     hrPack = hCForm.GetEmployeePackage()
                     If hrPatNo = xoldpat Then
                       If hrPack = res["flddisctype"] Then
-                        If hCForm.GetEmployeeEndDate() Then
-                          xvalid = hCForm.GetEmployeeEndDate()
-                        Else
-                          xvalid = DateAdd(Now(), gb.Year, 1)
+
+                        resx = modDatabase.$myConn.Exec("select fldamount,fldcredit,fldreference,fldlimit,fldyear from tbldiscount where fldtype=&1", hrPack)
+                        If resx.Available Then
+                          If resx["fldlimit"] = "YearlyDiscount" Then
+                            If resx["fldamount"] Then
+                              xcharity = resx["fldamount"]
+                              If resx["fldyear"] Then
+                                xvalid = DateAdd(resx["fldyear"], gb.Year, 1)
+                                If hCForm.GetEmployeeEndDate() Then
+                                  xendte = hCForm.GetEmployeeEndDate()
+                                  If xendte < xvalid Then
+                                    xvalid = xendte
+                                  Endif
+                                Endif
+                              Else
+                                xvalid = DateAdd(Now(), gb.Year, 1)
+                              Endif
+                              If xcharity Then
+                                yPackGo = True
+                              Endif
+                            Endif
+                          Else If resx["fldlimit"] = "YearlyCreditAMT" Then
+                            If resx["fldcredit"] Then
+                              xcrdt = resx["fldcredit"]
+                              If resx["fldyear"] Then
+                                xvalid = DateAdd(resx["fldyear"], gb.Year, 1)
+                                If hCForm.GetEmployeeEndDate() Then
+                                  xendte = hCForm.GetEmployeeEndDate()
+                                  If xendte < xvalid Then
+                                    xvalid = xendte
+                                  Endif
+                                Endif
+                              Else
+                                xvalid = DateAdd(Now(), gb.Year, 1)
+                              Endif
+                              If xcrdt Then
+                                yPackGo = True
+                              Endif
+                            Endif
+                          Endif
                         Endif
-                        xcrdt = 0
-                        xcharity = 0
-                        yPackGo = True
+
                       Else
                         Message.Warning("Scheme should be " & hrPack, "OK")
                       Endif

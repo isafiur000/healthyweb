@@ -1,0 +1,534 @@
+' Gambas class file
+
+Private $xCode As String
+Private $xType As String
+
+Private $patNo As String
+Private $APISelect As String
+Private $ValidExpiry As Date
+Private $CredAmount As Float
+Private $CrScheme As String
+Private $ImgPath As String
+
+Private $NatId As String
+
+Public Sub _new(xCode As String, xType As String)
+
+  $xCode = xCode
+  $xType = xType
+
+  CheckAPIDetail()
+
+End
+
+Private Sub CheckAPIDetail()
+
+  If $xType = "Health Insurance" Then
+    $patNo = modPatient.GetPatientNoByHospCode($xCode)
+    If modBasic.$IMISPatientURL Then
+      GetIMISDataAPI($xCode)
+    Endif
+
+  Else If $xType = "Social Security Fund" Then
+    $patNo = modPatient.GetPatientNoByHospCode($xCode)
+    If modBasic.$SSFPatientURL Then
+      GetSSFDataAPI($xCode)
+    Endif
+
+  Endif
+
+End
+
+Public Function GetPolicyNo() As String
+
+  Return $APISelect
+
+End
+
+Public Function GetExpiry() As Date
+
+  Return $ValidExpiry
+
+End
+
+Public Function GetCreditAmt() As String
+
+  Return $CredAmount
+
+End
+
+Public Function GetCreditScheme() As String
+
+  Return $CrScheme
+
+End
+
+Public Function GetPatImage() As String
+
+  Return $ImgPath
+
+End
+
+Public Function GetNationalID() As String
+
+  Return $NatId
+
+End
+
+''------------------ NHIS ----------------------------
+Private Sub GetIMISDataAPI(xfile As String)
+
+  Dim hCform As CimisAPIPatient
+  Dim hCElig As CimisAPIEligible
+  Dim xmessage As String
+  Dim xresp As String
+
+  Dim xname As String
+  Dim xsurname As String
+  Dim xgender As String
+  Dim xdob As Date
+  Dim xcontact As String
+  Dim xemail As String
+  Dim xdistrict As String
+  Dim xfirserv As String
+  Dim ximage As String
+  Dim xnatid As String
+
+  Dim xPolicy As String
+  Dim xexpdate As Date
+  Dim xcredmed As Float
+  Dim xcredopd As Float
+  Dim xallow As Boolean
+  Dim xpayval As Float
+  Dim xpayType As String
+
+  Dim aPolicy As String
+  Dim aexpdate As Date
+  Dim acredmed As Float
+  Dim acredopd As Float
+  Dim apayval As Float
+  Dim apayType As String
+
+  Dim bPolicy As String
+  Dim bexpdate As Date
+  Dim bcredmed As Float
+  Dim bcredopd As Float
+  Dim bpayval As Float
+  Dim bpayType As String
+
+  Dim xPatVar As Variant[]
+  Dim aColl As Collection
+  Dim xallow1 As Boolean
+  Dim xallow2 As Boolean
+
+  Dim depLst As String[]
+
+  If xfile Then
+    Inc Application.Busy
+
+    hCform = New CimisAPIPatient(xfile)
+    xname = hCform.GetPatientName()
+    xsurname = hCform.GetPatientSurName()
+    xgender = hCform.GetPatientGender()
+    xcontact = hCform.GetPatientContact()
+    xemail = hCform.GetPatientEmail()
+    xdob = hCform.GetPatientDateBirth()
+    xdistrict = hCform.GetPatientDistrict()
+    xfirserv = hCform.GetPatientFirstService()
+    xnatid = hCform.GetPatientNationalID()
+    ximage = hCform.GetPatientImage()
+
+    If xname Then
+      hCElig = New CimisAPIEligible(xfile)
+      ''for view only
+      xPatVar = hCElig.GetPatientPolicyData()
+      If xPatVar And If xPatVar.Count Then
+        For Each aColl In xPatVar
+          If aColl["Policy Name"] = "HIB-3500" Then
+            aPolicy = aColl["Policy Name"]
+            aexpdate = aColl["Expiry Date"]
+            If aColl["Medical Credit Limit"] Then
+              acredmed = aColl["Medical Credit Limit"]
+            Else
+              acredmed = 0
+            Endif
+            If aColl["OPD Credit Limit"] Then
+              acredopd = aColl["OPD Credit Limit"]
+            Else
+              acredopd = 0
+            Endif
+            apayval = aColl["Credit Value"]
+            apayType = aColl["Credit Type"]
+            xallow1 = True
+            If aexpdate < modDate.StartSqlDate(Now()) Then
+              xallow1 = False
+            Endif
+            If acredmed < 200 Then
+              xallow1 = False
+            Endif
+          Else
+            bPolicy = aColl["Policy Name"]
+            bexpdate = aColl["Expiry Date"]
+            If aColl["Medical Credit Limit"] Then
+              bcredmed = aColl["Medical Credit Limit"]
+            Else
+              bcredmed = 0
+            Endif
+            If aColl["OPD Credit Limit"] Then
+              bcredopd = aColl["OPD Credit Limit"]
+            Else
+              bcredopd = 0
+            Endif
+            bpayval = aColl["Credit Value"]
+            bpayType = aColl["Credit Type"]
+            xallow2 = True
+            If bexpdate < modDate.StartSqlDate(Now()) Then
+              xallow2 = False
+            Endif
+            If bcredmed < 200 Then
+              xallow2 = False
+            Endif
+          Endif
+        Next
+      Endif
+      ''for use
+      xPolicy = hCElig.GetPolicyNo()
+      xexpdate = hCElig.GetexpiryDaye()
+      xcredmed = hCElig.GetAllowedMedAmt()
+      xcredopd = hCElig.GetAllowedOPDAmt()
+      xpayval = hCElig.GetCopayValue()
+      xpayType = hCElig.PatientPayType()
+
+      depLst = New String[]
+      depLst.Add("Cancel")
+      If xcredopd >= 200 Then
+        depLst.Add("Outpatient")
+      Endif
+      If xcredmed >= 200 Then
+        depLst.Add("Emergency")
+      Endif
+
+      xallow = True
+      If xexpdate < modDate.StartSqlDate(Now()) Then
+        xallow = False
+      Endif
+      If xcredmed < 200 Then
+        xallow = False
+      Endif
+      If Not xdistrict Then
+        xdistrict = hCElig.GetPatientDistrict()
+      Endif
+      If Not xfirserv Then
+        xfirserv = hCElig.GetPatientFirstService()
+      Endif
+      If Not ximage Then
+        ximage = hCElig.GetPatientImage()
+      Endif
+    Endif
+    Dec Application.Busy
+
+    $ImgPath = ximage
+
+    If xname Then
+      xmessage = "<h2>" & xname & modString.HTMLBlankSpace(1) & xsurname & "</h2>"
+      If xnatid Then
+        xmessage = xmessage & "<b>National ID : </b>" & xnatid
+      Endif
+
+      If xallow1 = False And If aPolicy Then
+        xmessage = xmessage & "<br><b>" & aPolicy & " Expired</b>"
+      Endif
+      If xallow2 = False And If bPolicy Then
+        xmessage = xmessage & "<br><b>" & bPolicy & " Expired</b>"
+      Endif
+      If xallow1 = True And If xallow2 = True Then
+        xmessage = xmessage & "<br><b>Allowed Policy:</b> " & aPolicy & ", " & bPolicy
+        xmessage = xmessage & "<br><b>Selected Policy:</b> " & xPolicy
+      Else
+        If xallow1 = True Then
+          xmessage = xmessage & "<br><b>Allowed Policy:</b> " & aPolicy
+        Else If xallow2 = True Then
+          xmessage = xmessage & "<br><b>Allowed Policy:</b> " & bPolicy
+        Endif
+      Endif
+
+      xmessage = xmessage & "<br>" & "<b>Expiry Date:</b> " & modReportVar.GetDateTimeReport(xexpdate, gb.MediumDate)
+      If xPolicy = "HIB-3500" Then
+        xmessage = xmessage & "<br>" & "<b>OPD Credit Limit:</b> " & modReportVar.GetLocaleNumberFormat(xcredopd, gb.Currency)
+      Endif
+      xmessage = xmessage & "<br>" & "<b>Medical Credit Limit:</b> " & modReportVar.GetLocaleNumberFormat(xcredmed, gb.Currency)
+      If (xcredopd + xcredmed) < 1000 Then
+        xmessage = xmessage & "<h4> Low Balance</h4>"
+      Endif
+      If xpayval > 0 Then
+        xmessage = xmessage & "<h3> Co-Payment</h3>"
+      Else
+        xmessage = xmessage & "<h3> Full Credit</h3>"
+      Endif
+      xmessage = xmessage & "<b>Patient Type : </b>" & xpayType
+      If xfirserv Then
+        xmessage = xmessage & "<br><b>FSP : </b>" & xfirserv
+      Endif
+      If xallow = True Then
+        xresp = MessageValue(xmessage, depLst, ximage)
+        ' xresp = MessageValue(xmessage, ["Cancel", "Outpatient", "Emergency"], ximage)
+      Else If xallow = False Then
+        xresp = MessageValue(xmessage, ["Cancel"], ximage)
+      Endif
+
+      If xresp = "Outpatient" Then
+        If modBasic.$HIPackage And If modBasic.$HIPackageER Then
+          If xnatid Then
+            $NatId = xnatid
+          Endif
+
+          $APISelect = xPolicy
+          $ValidExpiry = xexpdate
+          ' $CredAmount = xcredopd
+          If xcredopd Then
+            If xpayval > 0 Then
+              $CredAmount = xcredopd * (1 - xpayval)
+              $CrScheme = modBasic.$HIPackage
+            Else
+              $CredAmount = xcredopd
+              $CrScheme = modBasic.$HIPackageER
+            Endif
+          Endif
+        Endif
+
+      Else If xresp = "Emergency" Then
+        If modBasic.$HIPackageER Then
+          If xnatid Then
+            $NatId = xnatid
+          Endif
+
+          $APISelect = xPolicy
+          $ValidExpiry = xexpdate
+          $CredAmount = xcredmed
+          $CrScheme = modBasic.$HIPackageER
+        Endif
+
+      Endif
+
+    Endif
+  Endif
+
+  ' Catch
+  '   Dec Application.Busy
+
+End
+
+''------------------------ SSF ------------------------------
+Private Sub GetSSFDataAPI(xfile As String)
+
+  Dim hCform As CssfAPIPatient
+  Dim hCElig As CssfAPIEligible
+  Dim hCImage As CssfAPIPicture
+  Dim xmessage As String
+  Dim xresp As String
+  Dim aButton As String[]
+
+  Dim xname As String
+  Dim xsurname As String
+  Dim xgender As String
+  Dim xdob As Date
+  Dim xcontact As String
+  Dim xemail As String
+  Dim xdist As String
+  Dim xward As String
+  Dim xmunic As String
+  Dim ximage As String
+  Dim xpath As String
+
+  Dim xallow As Boolean
+  Dim xaccdt As Float
+  Dim xmedextra As Float
+  Dim xmedopd As Float
+  Dim xmedipd As Float
+  Dim xcritPre As Float
+  Dim xcritPost As Float
+  Dim xcritDisc As Float
+
+  Dim boolMed As Boolean
+  Dim boolAcc As Boolean
+  Dim boolExtra As Boolean
+  Dim boolCrit As Boolean
+  Dim xcashper As Float
+
+  If xfile Then
+    Inc Application.Busy
+
+    hCElig = New CssfAPIEligible(xfile)
+    xaccdt = hCElig.GetAccidentAmt()
+    xmedextra = hCElig.GetMedExtraAmt()
+    xmedopd = hCElig.GetMedicalOPDAmt()
+    xmedipd = hCElig.GetMedicalIPDAmt()
+    xcritPre = hCElig.GetPreDiagnoAmt()
+    xcritPost = hCElig.GetPostDiagnoAmt()
+    xcritDisc = hCElig.GetDischargeAmt()
+    boolMed = hCElig.GetMedicalEnable()
+    boolAcc = hCElig.GetAccidentEnable()
+    boolExtra = hCElig.GetMedExtraEnable()
+    boolCrit = hCElig.GetCriticalEnable()
+    ximage = hCElig.GetPatientImage()
+    If ximage Then
+      xpath = modImageSub.GetHtmlImagePath(ximage)
+    Endif
+
+    hCform = New CssfAPIPatient(xfile)
+    xname = hCform.GetPatientName()
+    xsurname = hCform.GetPatientSurName()
+    xgender = hCform.GetPatientGender()
+    xcontact = hCform.GetPatientContact()
+    xemail = hCform.GetPatientEmail()
+    xdob = hCform.GetPatientDateBirth()
+    xdist = hCform.GetPatientDistrict()
+    xward = hCform.GetPatientWardNo()
+    xmunic = hCform.GetPatientMunicipality()
+
+    If Not xpath Then
+      ximage = hCform.GetPatientImagePath()
+      If ximage Then
+        hCImage = New CssfAPIPicture(ximage)
+        xpath = hCImage.GetPatientImage()
+      Endif
+    Endif
+
+    Dec Application.Busy
+
+    If Exist(ximage) Then
+      $ImgPath = xpath
+    Endif
+
+    If xname Then
+      xallow = True
+      aButton = New String[]
+      aButton.Add("Close")
+      xmessage = "<h2>" & xname & modString.HTMLBlankSpace(1) & xsurname & "</h2>"
+      xmessage = xmessage & "<b>Sex/DOB :</b> " & xgender & modString.HTMLBlankSpace(1)
+      If xdob Then
+        xmessage = xmessage & " [" & modReportVar.GetDateTimeReport(xdob, gb.MediumDate) & "]"
+      Endif
+      xmessage = xmessage & "<br>" & "<b>Address :</b> " & xmunic & " -" & xward & ", " & xdist & "<br>"
+      Select Left(xfile, 1)
+        Case "C", "D", "E", "F", "G"
+          If boolMed = True Then
+            aButton.Add("Accident,C")
+            aButton.Add("Out Patient")
+            xmessage = xmessage & "<br>" & "<b>Medical/Child Accident OPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedopd, gb.Currency)
+            xmessage = xmessage & "<br>" & "<b>Medical/Child Accident IPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedipd, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b>Medical/Child Accident Credit suspended </b>" & "<br>"
+          Endif
+
+        Case "S"
+          If boolMed = True Then
+            aButton.Add("Accident,S")
+            aButton.Add("Out Patient")
+            If xgender = "Female" Then
+              aButton.Add("Maternity")
+            Endif
+            xmessage = xmessage & "<br>" & "<b>Medical/Spouse OPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedopd, gb.Currency)
+            xmessage = xmessage & "<br>" & "<b>Medical/Spouse IPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedipd, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b>Medical/Spouse Accident Credit suspended </b>" & "<br>"
+          Endif
+
+        Case Else
+          If boolAcc = True Then
+            aButton.Add("Accident")
+            xmessage = xmessage & "<br>" & "<b>Accident Credit:</b> " & modReportVar.GetLocaleNumberFormat(xaccdt, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b> Accident Credit suspended </b>" & "<br>"
+          Endif
+          If boolMed = True Then
+            aButton.Add("Out Patient")
+            xmessage = xmessage & "<br>" & "<b>Medical OPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedopd, gb.Currency)
+            xmessage = xmessage & "<br>" & "<b>Medical IPD Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedipd, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b> Medical Credit suspended </b>" & "<br>"
+          Endif
+          If boolCrit = True Then
+            aButton.Add("Critical")
+            xmessage = xmessage & "<br>" & "<b>Pre Diagnosis Credit:</b> " & modReportVar.GetLocaleNumberFormat(xcritPre, gb.Currency)
+            xmessage = xmessage & "<br>" & "<b>Post Diagnosis Credit:</b> " & modReportVar.GetLocaleNumberFormat(xcritPost, gb.Currency)
+            xmessage = xmessage & "<br>" & "<b>Post Discharge Credit:</b> " & modReportVar.GetLocaleNumberFormat(xcritDisc, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b> Critical Credit suspended </b>"
+          Endif
+          If boolExtra = True Then
+            aButton.Add("Med Extra")
+            xmessage = xmessage & "<br>" & "<b>Medical Extra Credit:</b> " & modReportVar.GetLocaleNumberFormat(xmedextra, gb.Currency) & "<br>"
+          Else
+            xmessage = xmessage & "<br>" & "<b>Medical Extra Credit suspended </b>" & "<br>"
+          Endif
+      End Select
+
+      If xaccdt + xmedextra + xmedopd + xmedipd + xcritPre + xcritPost + xcritDisc = 0 Then
+        xallow = False
+        xmessage = xmessage & "<h3> No Credit in any Category </h3>"
+        Message.Warning(xmessage, "OK")
+      Else
+        xmessage = xmessage & "<h4> Select Service Format</h4>"
+        xresp = MessageValue(xmessage, aButton, xpath, xfile)
+        $APISelect = xresp
+
+        Select xresp
+          Case "Accident"
+            If modBasic.$SSFAccident Then
+              $ValidExpiry = DateAdd(Now(), gb.Year, 1)
+              If boolAcc = True And If xaccdt Then
+                $CredAmount = xaccdt
+                $CrScheme = modBasic.$SSFAccident
+              Else
+                $CredAmount = 0
+              Endif
+            Endif
+
+          Case "Critical"
+            If modBasic.$SSFCritical Then
+              $ValidExpiry = DateAdd(Now(), gb.Year, 1)
+              If boolCrit = True And If xcritPre Then
+                xcashper = modNonMedical.GetCashinCreditFixPercent(modBasic.$SSFCritical)
+                $CredAmount = xcritPre * (100 - xcashper) / 100
+                $CrScheme = modBasic.$SSFCritical
+              Else
+                $CredAmount = 0
+              Endif
+            Endif
+
+          Case "Med Extra"
+            If modBasic.$SSFMedExtra Then
+              $ValidExpiry = DateAdd(Now(), gb.Year, 1)
+              If boolExtra = True And If xmedextra Then
+                xcashper = modNonMedical.GetCashinCreditFixPercent(modBasic.$SSFMedExtra)
+                $CredAmount = xmedextra * (100 - xcashper) / 100
+                $CrScheme = modBasic.$SSFMedExtra
+              Else
+                $CredAmount = 0
+              Endif
+            Endif
+
+          Case "Out Patient", "Accident,C", "Accident,S", "Maternity"
+            If modBasic.$SSFMedical Then
+              $ValidExpiry = DateAdd(Now(), gb.Year, 1)
+              If boolMed = True And If xmedopd Then
+                xcashper = modNonMedical.GetCashinCreditFixPercent(modBasic.$SSFMedical)
+                $CredAmount = xmedopd * (100 - xcashper) / 100
+                $CrScheme = modBasic.$SSFMedical
+              Else
+                $CredAmount = 0
+              Endif
+            Endif
+
+        End Select
+
+      Endif
+    Endif
+
+  Endif
+
+  ' Catch
+  '   Dec Application.Busy
+
+End
